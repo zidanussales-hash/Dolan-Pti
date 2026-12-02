@@ -1,5 +1,6 @@
 import { useState, type FC } from "react";
 import SplashScreen from "./components/SplashScreen";
+import Dashboard from "./components/Dashboard";
 
 const App: FC = () => {
   const [loading, setLoading] = useState<boolean>(true);
@@ -8,11 +9,7 @@ const App: FC = () => {
     return <SplashScreen duration={3000} onFinish={() => setLoading(false)} />;
   }
 
-  return (
-    <div style={{ padding: 24, fontFamily: "sans-serif" }}>
-      <h1>Selamat datang di Dolan PTI 🎓</h1>
-    </div>
-  );
+  return <Dashboard />;
 };
 
 export default App;
