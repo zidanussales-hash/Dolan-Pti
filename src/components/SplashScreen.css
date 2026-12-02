@@ -1,0 +1,77 @@
+/* ===== SplashScreen.css ===== */
+
+.splash {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  overflow: hidden;
+  background: #1d4ed8;
+  container-type: size; /* supaya bisa pakai satuan cqw / cqh */
+}
+
+/* bingkai gambar: selalu menutup seluruh layar (cover) dan tetap di tengah.
+   Progress bar ada di dalam bingkai, jadi posisinya ikut gambar. */
+.splash-frame {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+
+  /* default: layar lebar / landscape, gambar 16:9 */
+  width: max(100cqw, calc(100cqh * 16 / 9));
+  aspect-ratio: 16 / 9;
+
+  /* posisi progress bar pada gambar landscape (1600x900) */
+  --bar-left: 48.8%;
+  --bar-top: 78.8%;
+  --bar-width: 30.9%;
+  --bar-height: 4.8%;
+}
+
+.splash-frame picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.splash-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  user-select: none;
+}
+
+/* layar tegak / HP: gambar 9:16 */
+@media (orientation: portrait) {
+  .splash-frame {
+    width: auto;
+    height: max(100cqh, calc(100cqw * 16 / 9));
+    aspect-ratio: 9 / 16;
+
+    /* posisi progress bar pada gambar portrait (900x1600) */
+    --bar-left: 16.9%;
+    --bar-top: 73.9%;
+    --bar-width: 66.2%;
+    --bar-height: 3.5%;
+  }
+}
+
+/* progress bar */
+.splash-bar {
+  position: absolute;
+  left: var(--bar-left);
+  top: var(--bar-top);
+  width: var(--bar-width);
+  height: var(--bar-height);
+  border-radius: 999px;
+  background: #00257d;
+  overflow: hidden;
+}
+
+.splash-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffe066 0%, #febf19 55%, #f5b016 100%);
+  transition: width 0.05s linear;
+}
