@@ -325,3 +325,14 @@
   .result-actions .cta { width: auto; flex: 1; }
 }
 }
+
+
+/* ---------- Tombol kembali ke Menu Utama ---------- */
+.menu-back {
+  margin-top: auto; padding: 12px 14px; border-radius: 14px;
+  font-weight: 800; text-align: left; color: #fff;
+  background: rgba(255, 255, 255, 0.14); transition: background 0.2s;
+}
+.menu-back:hover { background: rgba(255, 255, 255, 0.25); }
+.menu-back + .side-card { margin-top: 0; }
+button.chip { cursor: pointer; }

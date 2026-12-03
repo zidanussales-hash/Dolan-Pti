@@ -1,4 +1,6 @@
-import { useEffect, useState, type FC } from "react";
+import { useContext, useEffect, useState, type FC } from "react";
+import { SettingsContext } from "../settings";
+import { sfx } from "../sound";
 import "./Dashboard.css";
 
 type Tab = "beranda" | "kuis" | "peringkat" | "profil";
@@ -16,6 +18,8 @@ interface Player {
   name: string;
   points: number;
   avatar: string;
+  /** true = pemain ini adalah user (namanya diambil dari Pengaturan) */
+  me?: boolean;
 }
 
 interface Question {
@@ -25,8 +29,7 @@ interface Question {
   explain: string;
 }
 
-const USER = { name: "Sobat Dolan", level: 7, xp: 680, xpNext: 1000, streak: 5, points: 2450, badges: 12 };
-const TIME_PER_QUESTION = 15;
+const USER = { level: 7, xp: 680, xpNext: 1000, streak: 5, points: 2450, badges: 12 };
 
 const TOPICS: Topic[] = [
   { id: "logika", title: "Logika Dasar", emoji: "🧩", lessons: 12, done: 9, color: "#3b82f6" },
@@ -80,7 +83,7 @@ const PLAYERS: Player[] = [
   { name: "Aulia", points: 3820, avatar: "🦊" },
   { name: "Bagas", points: 3510, avatar: "🐼" },
   { name: "Citra", points: 3105, avatar: "🐱" },
-  { name: "Sobat Dolan", points: 2450, avatar: "🦉" },
+  { name: "Sobat Dolan", points: 2450, avatar: "🦉", me: true },
   { name: "Dimas", points: 2290, avatar: "🐯" },
 ];
 
@@ -125,21 +128,25 @@ const TopicCard: FC<{ t: Topic; onPlay: (id: string) => void }> = ({ t, onPlay }
   );
 };
 
-const Leaderboard: FC<{ full?: boolean }> = ({ full }) => (
+const Leaderboard: FC<{ full?: boolean }> = ({ full }) => {
+  const { name } = useContext(SettingsContext);
+  return (
   <ol className="board">
     {PLAYERS.slice(0, full ? 5 : 4).map((p, i) => (
-      <li key={p.name} className={p.name === USER.name ? "me" : ""}>
+      <li key={p.name} className={p.me ? "me" : ""}>
         <span className={`rank r${i + 1}`}>{i < 3 ? ["🥇", "🥈", "🥉"][i] : i + 1}</span>
         <span className="avatar">{p.avatar}</span>
-        <span className="pname">{p.name}</span>
+        <span className="pname">{p.me ? name : p.name}</span>
         <span className="ppts">{p.points.toLocaleString("id-ID")} XP</span>
       </li>
     ))}
   </ol>
-);
+  );
+};
 
 /* ===================== KUIS GAME EDUKASI ===================== */
 const Kuis: FC<{ initialTopic: string | null }> = ({ initialTopic }) => {
+  const { timePerQuestion: TIME_PER_QUESTION } = useContext(SettingsContext);
   const [topicId, setTopicId] = useState<string | null>(initialTopic);
   const [idx, setIdx] = useState(0);
   const [picked, setPicked] = useState<number | null>(null);
@@ -180,6 +187,9 @@ const Kuis: FC<{ initialTopic: string | null }> = ({ initialTopic }) => {
     if (i === questions[idx].answer) {
       setScore((s) => s + 10 + left); // makin cepat, makin banyak poin
       setCorrect((c) => c + 1);
+      sfx.correct();
+    } else {
+      sfx.wrong();
     }
   };
 
@@ -298,13 +308,14 @@ const Kuis: FC<{ initialTopic: string | null }> = ({ initialTopic }) => {
 
 /* ===================== HALAMAN ===================== */
 const Beranda: FC<{ onPlay: (id?: string) => void }> = ({ onPlay }) => {
+  const { name } = useContext(SettingsContext);
   const xpPct = Math.round((USER.xp / USER.xpNext) * 100);
   return (
     <>
       <section className="hero">
         <div className="hero-text">
           <p className="hello">Selamat datang kembali 👋</p>
-          <h1>Halo, {USER.name}!</h1>
+          <h1>Halo, {name}!</h1>
           <p className="sub">Yuk asah logikamu lewat kuis seru hari ini.</p>
           <div className="xp">
             <div className="xp-top">
@@ -367,12 +378,14 @@ const Peringkat: FC = () => (
   </>
 );
 
-const Profil: FC = () => (
+const Profil: FC = () => {
+  const { name } = useContext(SettingsContext);
+  return (
   <>
     <h1 className="page-title">🙂 Profil</h1>
     <div className="card profile">
       <div className="big-avatar">🦉</div>
-      <h2>{USER.name}</h2>
+      <h2>{name}</h2>
       <p className="sub">Level {USER.level} · {USER.points.toLocaleString("id-ID")} XP</p>
       <h3>Lencana</h3>
       <div className="badges">
@@ -380,10 +393,18 @@ const Profil: FC = () => (
       </div>
     </div>
   </>
-);
+  );
+};
 
-const Dashboard: FC = () => {
-  const [tab, setTab] = useState<Tab>("beranda");
+interface DashboardProps {
+  /** Tab yang dibuka pertama kali */
+  initialTab?: Tab;
+  /** Kembali ke halaman menu utama */
+  onBackToMenu?: () => void;
+}
+
+const Dashboard: FC<DashboardProps> = ({ initialTab = "beranda", onBackToMenu }) => {
+  const [tab, setTab] = useState<Tab>(initialTab);
   const [quizTopic, setQuizTopic] = useState<string | null>(null);
   const [quizKey, setQuizKey] = useState(0);
 
@@ -407,12 +428,15 @@ const Dashboard: FC = () => {
             </button>
           ))}
         </nav>
+        {onBackToMenu && (
+          <button className="menu-back" onClick={onBackToMenu}>🏠 Menu Utama</button>
+        )}
         <div className="side-card">💡 <b>Tips</b><p>Jawab cepat untuk mendapat poin lebih banyak di setiap soal!</p></div>
       </aside>
 
       <header className="topbar">
         <div className="brand"><span className="logo">D</span><b>DOLAN PTI</b></div>
-        <div className="chips"><span className="chip">🔥 {USER.streak}</span><span className="chip">⭐ {USER.points.toLocaleString("id-ID")}</span></div>
+        <div className="chips">{onBackToMenu && <button className="chip" onClick={onBackToMenu} aria-label="Menu Utama">🏠</button>}<span className="chip">🔥 {USER.streak}</span><span className="chip">⭐ {USER.points.toLocaleString("id-ID")}</span></div>
       </header>
 
       <main className="main">
