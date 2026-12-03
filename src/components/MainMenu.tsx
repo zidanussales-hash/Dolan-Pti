@@ -12,6 +12,8 @@ interface MainMenuProps {
   onPlay: () => void;
   /** Tombol Tim: lompat ke papan peringkat di dashboard */
   onOpenLeaderboard: () => void;
+  /** true = dialog Pengaturan langsung terbuka (dari tombol roda gigi di Beranda) */
+  openSettings?: boolean;
 }
 
 type Modal = "settings" | "team" | null;
@@ -28,8 +30,8 @@ const Dialog: FC<{ title: string; onClose: () => void; children: ReactNode }> = 
   </div>
 );
 
-const MainMenu: FC<MainMenuProps> = ({ settings, onChangeSettings, onPlay, onOpenLeaderboard }) => {
-  const [modal, setModal] = useState<Modal>(null);
+const MainMenu: FC<MainMenuProps> = ({ settings, onChangeSettings, onPlay, onOpenLeaderboard, openSettings = false }) => {
+  const [modal, setModal] = useState<Modal>(openSettings ? "settings" : null);
   const [leaving, setLeaving] = useState(false);
   const [fullscreen, setFullscreen] = useState<boolean>(!!document.fullscreenElement);
   const canFullscreen = !!document.fullscreenEnabled;
@@ -100,8 +102,6 @@ const MainMenu: FC<MainMenuProps> = ({ settings, onChangeSettings, onPlay, onOpe
         <button className="mm-hit mm-play" onClick={play} aria-label="Mulai bermain" title="Mulai (Enter)" />
         <button className="mm-hit mm-team" onClick={() => open("team")} aria-label="Tim dan peringkat" title="Tim & Peringkat" />
       </div>
-
-      {/* ... bagian {modal === "settings" && ...} dan seterusnya TIDAK berubah ... */}
 
       {modal === "settings" && (
         <Dialog title="⚙️ Pengaturan" onClose={close}>

@@ -2,6 +2,8 @@ import { useContext, useEffect, useState, type FC } from "react";
 import { SettingsContext } from "../settings";
 import { sfx } from "../sound";
 import "./Dashboard.css";
+import halamann3 from "../assets/halamann3.png";
+import halamann3Mobile from "../assets/halamann3-mobile.png";
 
 type Tab = "beranda" | "kuis" | "peringkat" | "profil";
 
@@ -307,70 +309,27 @@ const Kuis: FC<{ initialTopic: string | null }> = ({ initialTopic }) => {
 };
 
 /* ===================== HALAMAN ===================== */
-const Beranda: FC<{ onPlay: (id?: string) => void }> = ({ onPlay }) => {
-  const { name } = useContext(SettingsContext);
-  const xpPct = Math.round((USER.xp / USER.xpNext) * 100);
-  return (
-    <>
-      <section className="hero">
-        <div className="hero-text">
-          <p className="hello">Selamat datang kembali 👋</p>
-          <h1>Halo, {name}!</h1>
-          <p className="sub">Yuk asah logikamu lewat kuis seru hari ini.</p>
-          <div className="xp">
-            <div className="xp-top">
-              <span>Level {USER.level}</span>
-              <span>{USER.xp}/{USER.xpNext} XP</span>
-            </div>
-            <div className="xp-bar"><div className="xp-fill" style={{ width: `${xpPct}%` }} /></div>
-          </div>
-          <button className="cta" onClick={() => onPlay()}>🎮 Main Kuis</button>
-        </div>
-        <div className="mascot" aria-hidden>🎓<span className="spark s1">✦</span><span className="spark s2">✦</span></div>
-      </section>
-
-      <section className="stats">
-        <div className="stat"><span className="si">🔥</span><b>{USER.streak}</b><small>Hari beruntun</small></div>
-        <div className="stat"><span className="si">⭐</span><b>{USER.points.toLocaleString("id-ID")}</b><small>Total poin</small></div>
-        <div className="stat"><span className="si">🏅</span><b>{USER.badges}</b><small>Lencana</small></div>
-      </section>
-
-      <section className="grid2">
-        <div className="card">
-          <div className="card-h"><h2>Kuis Game Edukasi</h2><button className="link" onClick={() => onPlay()}>Lihat semua</button></div>
-          <div className="topics">{TOPICS.slice(0, 4).map((t) => <TopicCard key={t.id} t={t} onPlay={onPlay} />)}</div>
-        </div>
-
-        <div className="side">
-          <div className="card daily">
-            <span className="tag">🎮 Game Harian</span>
-            <h2>Tantangan Logika</h2>
-            <p>Selesaikan 4 soal cepat dan dapatkan XP bonus!</p>
-            <button className="cta yellow" onClick={() => onPlay("logika")}>Mainkan Sekarang</button>
-          </div>
-
-          <div className="card">
-            <div className="card-h"><h2>Aktivitas Minggu Ini</h2></div>
-            <div className="chart">
-              {WEEK.map((w) => (
-                <div key={w.d} className="col">
-                  <div className="bar-wrap"><div className="bar" style={{ height: `${Math.max(w.v, 6)}%` }} /></div>
-                  <small>{w.d}</small>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="card">
-            <div className="card-h"><h2>Papan Peringkat</h2></div>
-            <Leaderboard />
-          </div>
-        </div>
-      </section>
-    </>
-  );
-};
-
+const Beranda: FC<{
+  onPlay: () => void;
+  onNavigate: (tab: Tab) => void;
+  onBackToMenu?: () => void;
+}> = ({ onPlay, onNavigate, onBackToMenu }) => (
+  <section className="home-image-stage" aria-label="Menu utama Dolan PTI">
+    <picture className="home-picture">
+      <source media="(orientation: portrait)" srcSet={halamann3Mobile} />
+      <img src={halamann3} alt="Beranda Dolan PTI" className="home-image" />
+    </picture>
+    <button className="home-hotspot start" aria-label="Mulai kuis" onClick={onPlay} />
+    <button className="home-hotspot avatar" aria-label="Buka Profil" onClick={() => onNavigate("profil")} />
+    <button className="home-hotspot stars" aria-label="Lihat Peringkat" onClick={() => onNavigate("peringkat")} />
+    <button className="home-hotspot gems" aria-label="Lihat Peringkat" onClick={() => onNavigate("peringkat")} />
+    {onBackToMenu && <button className="home-hotspot settings" aria-label="Pengaturan" onClick={onBackToMenu} />}
+    <button className="home-hotspot home-nav" aria-label="Beranda" onClick={() => onNavigate("beranda")} />
+    <button className="home-hotspot quiz-nav" aria-label="Kuis" onClick={() => onNavigate("kuis")} />
+    <button className="home-hotspot rank-nav" aria-label="Peringkat" onClick={() => onNavigate("peringkat")} />
+    <button className="home-hotspot profile-nav" aria-label="Profil" onClick={() => onNavigate("profil")} />
+  </section>
+);
 const Peringkat: FC = () => (
   <>
     <h1 className="page-title">🏆 Papan Peringkat</h1>
@@ -418,7 +377,7 @@ const Dashboard: FC<DashboardProps> = ({ initialTab = "beranda", onBackToMenu })
   const go = (t: Tab) => (t === "kuis" ? playQuiz() : setTab(t));
 
   return (
-    <div className="app">
+    <div className={`app ${tab === "beranda" ? "home-mode" : ""}`}>
       <aside className="sidebar">
         <div className="brand"><span className="logo">D</span><div><b>DOLAN PTI</b><small>Belajar jadi seru</small></div></div>
         <nav>
@@ -439,8 +398,8 @@ const Dashboard: FC<DashboardProps> = ({ initialTab = "beranda", onBackToMenu })
         <div className="chips">{onBackToMenu && <button className="chip" onClick={onBackToMenu} aria-label="Menu Utama">🏠</button>}<span className="chip">🔥 {USER.streak}</span><span className="chip">⭐ {USER.points.toLocaleString("id-ID")}</span></div>
       </header>
 
-      <main className="main">
-        {tab === "beranda" && <Beranda onPlay={playQuiz} />}
+      <main className={`main ${tab === "beranda" ? "home-main" : ""}`}>
+        {tab === "beranda" && <Beranda onPlay={() => playQuiz()} onNavigate={go} onBackToMenu={onBackToMenu} />}
         {tab === "kuis" && <Kuis key={quizKey} initialTopic={quizTopic} />}
         {tab === "peringkat" && <Peringkat />}
         {tab === "profil" && <Profil />}
@@ -458,3 +417,4 @@ const Dashboard: FC<DashboardProps> = ({ initialTab = "beranda", onBackToMenu })
 };
 
 export default Dashboard;
+
