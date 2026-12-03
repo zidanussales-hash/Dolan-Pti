@@ -12,27 +12,46 @@
 @keyframes mm-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes mm-out { to { opacity: 0; transform: scale(1.04); } }
 
+.mm-bg-pic { position: absolute; inset: 0; display: block; }
 .mm-bg {
   position: absolute; inset: 0; width: 100%; height: 100%;
-  object-fit: cover; filter: blur(22px) saturate(1.1); transform: scale(1.15);
+  object-fit: cover; filter: blur(2.5rem) saturate(1.1); transform: scale(1.15);
   user-select: none;
 }
 
-/* bingkai gambar 16:9: menutup layar (cover) di layar lebar */
+/* bingkai gambar, selalu di tengah layar.
+   - layar lebar / smartboard (landscape): gambar 16:9, menutup layar (cover)
+   - HP tegak (portrait): gambar 9:16, menutup layar tetapi tidak dipotong lebih dari
+     ~7% di tiap sisi, supaya tombol kiri & kanan tetap utuh di HP yang sangat tinggi. */
 .mm-frame {
   position: absolute; top: 50%; left: 50%;
   transform: translate(-50%, -50%);
-  width: max(100cqw, calc(100cqh * 16 / 9));
+  /* cover, tetapi bagian atas/bawah tidak dipotong lebih dari ~2% (layar sangat lebar
+     seperti HP landscape / ultrawide: sisa ruang kiri-kanan diisi latar blur) */
+  width: min(max(100cqw, calc(100cqh * 16 / 9)), calc(104cqh * 16 / 9));
   aspect-ratio: 16 / 9;
-}
-.mm-img { display: block; width: 100%; height: 100%; user-select: none; }
 
-/* layar tegak / HP: seluruh gambar terlihat (contain) agar tombol tidak terpotong */
+  /* posisi tombol pada gambar landscape (1672x941) */
+  --s-l: 28.8%; --s-t: 74.4%; --s-w: 11.4%; --s-h: 17.5%;
+  --p-l: 42.5%; --p-t: 73.0%; --p-w: 15%;   --p-h: 23%;
+  --t-l: 59.3%; --t-t: 74.4%; --t-w: 11.4%; --t-h: 17.5%;
+}
+.mm-frame picture { display: block; width: 100%; height: 100%; }
+.mm-img { display: block; width: 100%; height: 100%; object-fit: cover; user-select: none; }
+
 @media (orientation: portrait) {
-  .mm-frame { width: 100cqw; }
+  .mm-frame {
+    width: min(max(100cqw, calc(100cqh * 9 / 16)), 116cqw);
+    aspect-ratio: 9 / 16;
+
+    /* posisi tombol pada gambar portrait (901x1600) */
+    --s-l: 9%;    --s-t: 78%;   --s-w: 22.6%; --s-h: 10.8%;
+    --p-l: 35%;   --p-t: 77.2%; --p-w: 30.5%; --p-h: 14%;
+    --t-l: 69.4%; --t-t: 78%;   --t-w: 22.3%; --t-h: 10.8%;
+  }
 }
 
-/* area tombol transparan (posisi dalam % dari gambar 1672x941) */
+/* area tombol transparan, tepat di atas tombol pada gambar */
 .mm-hit {
   position: absolute;
   border-radius: 50%;
@@ -41,74 +60,96 @@
   transition: transform 0.15s, box-shadow 0.2s, background 0.2s;
   -webkit-tap-highlight-color: transparent;
 }
-.mm-hit:hover { transform: scale(1.07); background: rgba(255, 255, 255, 0.14); box-shadow: 0 0 22px rgba(255, 224, 102, 0.75); }
+.mm-hit:hover { transform: scale(1.07); background: rgba(255, 255, 255, 0.14); box-shadow: 0 0 1.375rem rgba(255, 224, 102, 0.75); }
 .mm-hit:active { transform: scale(0.95); }
-.mm-hit:focus-visible { outline: 4px solid #fff; outline-offset: 2px; }
-.mm-settings { left: 28.8%; top: 74.4%; width: 11.4%; height: 17.5%; }
-.mm-play     { left: 42.5%; top: 73.0%; width: 15%;   height: 23%; animation: mm-pulse 1.8s ease-in-out infinite; }
-.mm-team     { left: 59.3%; top: 74.4%; width: 11.4%; height: 17.5%; }
-@keyframes mm-pulse { 50% { box-shadow: 0 0 28px 6px rgba(255, 224, 102, 0.7); } }
-
+.mm-hit:focus-visible { outline: 0.25rem solid #fff; outline-offset: 0.125rem; }
+.mm-settings { left: var(--s-l); top: var(--s-t); width: var(--s-w); height: var(--s-h); }
+.mm-play     { left: var(--p-l); top: var(--p-t); width: var(--p-w); height: var(--p-h); animation: mm-pulse 1.8s ease-in-out infinite; }
+.mm-team     { left: var(--t-l); top: var(--t-t); width: var(--t-w); height: var(--t-h); }
+@keyframes mm-pulse { 50% { box-shadow: 0 0 1.75rem 0.375rem rgba(255, 224, 102, 0.7); } }
 /* ---------- Dialog ---------- */
 .mm-overlay {
   position: absolute; inset: 0; z-index: 5;
-  display: grid; place-items: center; padding: 16px;
-  background: rgba(0, 37, 125, 0.55); backdrop-filter: blur(4px);
+  display: grid; place-items: center;
+  padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+  background: rgba(0, 37, 125, 0.55); backdrop-filter: blur(0.25rem);
   animation: mm-in 0.2s ease;
 }
 .mm-dialog {
-  width: min(440px, 100%); max-height: 100%; overflow: auto;
-  padding: 22px; border-radius: 26px; background: #fff; color: var(--ink);
-  border: 4px solid var(--yellow);
-  box-shadow: 0 8px 0 #d99a00, 0 24px 50px rgba(0, 20, 90, 0.45);
+  width: min(27.5rem, 100%); max-height: calc(100dvh - 2rem); overflow: auto;
+  padding: 1.375rem; border-radius: 1.625rem; background: #fff; color: var(--ink);
+  border: 0.25rem solid var(--yellow);
+  box-shadow: 0 0.5rem 0 #d99a00, 0 1.5rem 3.125rem rgba(0, 20, 90, 0.45);
   animation: mm-pop 0.25s cubic-bezier(0.2, 1.4, 0.4, 1);
 }
 @keyframes mm-pop { from { transform: scale(0.85); opacity: 0; } }
-.mm-dialog-h { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+.mm-dialog-h { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.875rem; }
 .mm-dialog-h h2 { font-size: 1.3rem; font-weight: 900; color: var(--blue-900); }
-.mm-x { width: 36px; height: 36px; border-radius: 50%; background: var(--blue-50); font-weight: 900; color: var(--blue-700); }
+.mm-x { width: 2.25rem; height: 2.25rem; border-radius: 50%; background: var(--blue-50); font-weight: 900; color: var(--blue-700); }
 .mm-x:hover { background: var(--blue-100); }
 
-.mm-field { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+.mm-field { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 1rem; }
 .mm-field > span { font-weight: 800; font-size: 0.9rem; color: var(--blue-900); }
 .mm-field input {
-  padding: 12px 14px; border-radius: 14px; font: inherit; font-weight: 700;
-  border: 2px solid var(--line); background: var(--blue-50); color: var(--ink);
+  padding: 0.75rem 0.875rem; border-radius: 0.875rem; font: inherit; font-weight: 700;
+  border: 0.125rem solid var(--line); background: var(--blue-50); color: var(--ink);
 }
 .mm-field input:focus { outline: none; border-color: var(--blue-500); background: #fff; }
 
 .mm-switch {
-  display: inline-flex; align-items: center; gap: 12px; align-self: flex-start;
-  padding: 6px 14px 6px 6px; border-radius: 99px; background: var(--blue-100);
+  display: inline-flex; align-items: center; gap: 0.75rem; align-self: flex-start;
+  padding: 0.375rem 0.875rem 0.375rem 0.375rem; border-radius: 6.1875rem; background: var(--blue-100);
   transition: background 0.2s;
 }
-.mm-switch i { width: 38px; height: 24px; border-radius: 99px; background: #9fb0dd; position: relative; transition: background 0.2s; }
+.mm-switch i { width: 2.375rem; height: 1.5rem; border-radius: 6.1875rem; background: #9fb0dd; position: relative; transition: background 0.2s; }
 .mm-switch i::after {
-  content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px;
+  content: ""; position: absolute; top: 0.1875rem; left: 0.1875rem; width: 1.125rem; height: 1.125rem;
   border-radius: 50%; background: #fff; transition: transform 0.2s;
 }
 .mm-switch.on { background: var(--yellow-soft); }
 .mm-switch.on i { background: var(--green); }
-.mm-switch.on i::after { transform: translateX(14px); }
+.mm-switch.on i::after { transform: translateX(0.875rem); }
 .mm-switch b { font-weight: 900; font-size: 0.9rem; }
 
-.mm-seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.mm-seg { display: grid; grid-template-columns: repeat(var(--n, 4), 1fr); gap: 0.5rem; }
 .mm-seg button {
-  padding: 10px 0; border-radius: 12px; font-weight: 900;
-  background: var(--blue-50); border: 2px solid transparent; color: var(--blue-700);
+  padding: 0.625rem 0; border-radius: 0.75rem; font-weight: 900;
+  background: var(--blue-50); border: 0.125rem solid transparent; color: var(--blue-700);
 }
 .mm-seg button:hover { border-color: var(--blue-500); }
-.mm-seg button.on { background: var(--yellow); color: var(--blue-900); box-shadow: 0 3px 0 #d99a00; }
+.mm-seg button.on { background: var(--yellow); color: var(--blue-900); box-shadow: 0 0.1875rem 0 #d99a00; }
 
-.mm-note { color: var(--muted); font-size: 0.8rem; font-weight: 700; margin-bottom: 14px; }
-.mm-about { line-height: 1.5; font-weight: 600; margin-bottom: 12px; }
-.mm-list { margin: 0 0 16px; padding-left: 4px; list-style: none; display: flex; flex-direction: column; gap: 8px; font-weight: 700; font-size: 0.92rem; }
-.mm-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.mm-field > span small { font-weight: 700; color: var(--muted); }
+.mm-fs { align-self: flex-start; }
+.mm-note { color: var(--muted); font-size: 0.8rem; font-weight: 700; margin-bottom: 0.875rem; }
+.mm-about { line-height: 1.5; font-weight: 600; margin-bottom: 0.75rem; }
+.mm-list { margin: 0 0 1rem; padding-left: 0.25rem; list-style: none; display: flex; flex-direction: column; gap: 0.5rem; font-weight: 700; font-size: 0.92rem; }
+.mm-row { display: flex; gap: 0.625rem; flex-wrap: wrap; }
 .mm-btn {
-  padding: 12px 22px; border-radius: 16px; font-weight: 900;
-  color: var(--blue-900); background: var(--yellow); box-shadow: 0 5px 0 #d99a00;
+  padding: 0.75rem 1.375rem; border-radius: 1rem; font-weight: 900;
+  color: var(--blue-900); background: var(--yellow); box-shadow: 0 0.3125rem 0 #d99a00;
   transition: transform 0.15s, box-shadow 0.15s;
 }
-.mm-btn:hover { transform: translateY(-2px); box-shadow: 0 7px 0 #d99a00; }
-.mm-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #d99a00; }
-.mm-btn.ghost { background: var(--blue-50); color: var(--blue-700); box-shadow: 0 5px 0 var(--blue-100); }
+.mm-btn:hover { transform: translateY(-0.125rem); box-shadow: 0 0.4375rem 0 #d99a00; }
+.mm-btn:active { transform: translateY(0.1875rem); box-shadow: 0 0.125rem 0 #d99a00; }
+.mm-btn.ghost { background: var(--blue-50); color: var(--blue-700); box-shadow: 0 0.3125rem 0 var(--blue-100); }
+
+/* ---------- Sentuh, HP landscape & smartboard ---------- */
+@media (pointer: coarse) {
+  .mm-x { width: 2.75rem; height: 2.75rem; }
+  .mm-seg button { padding: 0.8rem 0; }
+  .mm-btn { min-height: 2.75rem; }
+  .mm-switch { padding-top: 0.5rem; padding-bottom: 0.5rem; }
+}
+@media (hover: none) {
+  .mm-hit:hover { transform: none; background: transparent; box-shadow: none; }
+  .mm-btn:hover { transform: none; box-shadow: 0 0.3125rem 0 #d99a00; }
+  .mm-btn.ghost:hover { box-shadow: 0 0.3125rem 0 var(--blue-100); }
+}
+@media (max-height: 520px) {
+  .mm-dialog { padding: 1rem; }
+  .mm-field { margin-bottom: 0.6rem; }
+}
+@media (min-width: 1600px) {
+  .mm-dialog { width: min(34rem, 100%); }
+}

@@ -17,6 +17,11 @@ const App: FC = () => {
     setSoundEnabled(settings.sound);
   }, [settings.sound]);
 
+  // ukuran tampilan (auto / besar / jumbo) dibaca oleh CSS lewat atribut data-ui
+  useEffect(() => {
+    document.documentElement.dataset.ui = settings.uiScale;
+  }, [settings.uiScale]);
+
   const changeSettings = (s: Settings) => {
     setSettings(s);
     saveSettings(s);

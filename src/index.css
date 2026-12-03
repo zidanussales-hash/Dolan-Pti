@@ -22,10 +22,29 @@
   background: var(--bg);
   -webkit-font-smoothing: antialiased;
   font-synthesis: none;
+
+  /* ukuran dasar fluid: 16px di HP/laptop, otomatis membesar di layar lebar
+     (monitor besar & smartboard 1080p/4K). Dikali --ui-scale dari Pengaturan. */
+  --base: clamp(16px, min(1.15vw, 2vh), 48px);
+  --ui-scale: 1;
 }
+html { font-size: calc(var(--base) * var(--ui-scale)); -webkit-text-size-adjust: 100%; }
+html[data-ui="besar"] { --ui-scale: 1.25; }
+html[data-ui="jumbo"] { --ui-scale: 1.5; }
 
 * { box-sizing: border-box; }
 body { margin: 0; min-height: 100svh; background: var(--bg); }
 #root { width: 100%; min-height: 100svh; }
 h1, h2, h3, p { margin: 0; }
-button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; }
+button {
+  font: inherit; color: inherit; cursor: pointer; border: 0; background: none;
+  touch-action: manipulation;            /* tanpa jeda & zoom ganda saat disentuh */
+  -webkit-tap-highlight-color: transparent;
+}
+button:focus-visible, input:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+
+/* aplikasi terasa seperti game: teks tidak terseleksi saat disentuh/di-drag */
+body { overflow-x: hidden; overscroll-behavior: none; -webkit-touch-callout: none; }
+#root { user-select: none; -webkit-user-select: none; }
+input { user-select: text; -webkit-user-select: text; }
+img { -webkit-user-drag: none; }

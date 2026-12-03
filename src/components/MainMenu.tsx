@@ -1,6 +1,7 @@
 import { useEffect, useState, type FC, type ReactNode } from "react";
 import menuLandscape from "../assets/menu-landscape.webp";
-import { TIME_OPTIONS, type Settings } from "../settings";
+import menuPortrait from "../assets/menu-portrait.jpeg"; 
+import { TIME_OPTIONS, UI_SCALES, type Settings } from "../settings";
 import { sfx } from "../sound";
 import "./MainMenu.css";
 
@@ -30,6 +31,24 @@ const Dialog: FC<{ title: string; onClose: () => void; children: ReactNode }> = 
 const MainMenu: FC<MainMenuProps> = ({ settings, onChangeSettings, onPlay, onOpenLeaderboard }) => {
   const [modal, setModal] = useState<Modal>(null);
   const [leaving, setLeaving] = useState(false);
+  const [fullscreen, setFullscreen] = useState<boolean>(!!document.fullscreenElement);
+  const canFullscreen = !!document.fullscreenEnabled;
+
+  useEffect(() => {
+    const onChange = () => setFullscreen(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
+
+  const toggleFullscreen = () => {
+    sfx.click();
+    try {
+      if (document.fullscreenElement) void document.exitFullscreen();
+      else void document.documentElement.requestFullscreen();
+    } catch {
+      /* browser tidak mengizinkan layar penuh */
+    }
+  };
 
   const play = () => {
     if (leaving) return;
@@ -63,17 +82,26 @@ const MainMenu: FC<MainMenuProps> = ({ settings, onChangeSettings, onPlay, onOpe
 
   return (
     <div className={`mm ${leaving ? "leaving" : ""}`}>
-      {/* latar blur supaya layar tegak (HP) tidak ada area kosong */}
-      <img className="mm-bg" src={menuLandscape} alt="" aria-hidden draggable={false} />
+      {/* latar blur: mengisi sisa ruang kalau layar lebih tinggi dari gambar */}
+      <picture className="mm-bg-pic">
+        <source media="(orientation: portrait)" srcSet={menuPortrait} />
+        <img className="mm-bg" src={menuLandscape} alt="" aria-hidden draggable={false} />
+      </picture>
 
       <div className="mm-frame">
-        <img className="mm-img" src={menuLandscape} alt="Dolan PTI - Menu Utama" draggable={false} />
+        {/* layar tegak (HP) pakai gambar portrait, layar lebar (laptop/smartboard) pakai landscape */}
+        <picture>
+          <source media="(orientation: portrait)" srcSet={menuPortrait} />
+          <img className="mm-img" src={menuLandscape} alt="Dolan PTI - Menu Utama" draggable={false} />
+        </picture>
 
         {/* area tombol transparan, tepat di atas tombol pada gambar */}
         <button className="mm-hit mm-settings" onClick={() => open("settings")} aria-label="Pengaturan" title="Pengaturan" />
         <button className="mm-hit mm-play" onClick={play} aria-label="Mulai bermain" title="Mulai (Enter)" />
         <button className="mm-hit mm-team" onClick={() => open("team")} aria-label="Tim dan peringkat" title="Tim & Peringkat" />
       </div>
+
+      {/* ... bagian {modal === "settings" && ...} dan seterusnya TIDAK berubah ... */}
 
       {modal === "settings" && (
         <Dialog title="⚙️ Pengaturan" onClose={close}>
@@ -125,6 +153,33 @@ const MainMenu: FC<MainMenuProps> = ({ settings, onChangeSettings, onPlay, onOpe
               ))}
             </div>
           </div>
+
+          <div className="mm-field">
+            <span>Ukuran tampilan <small>(pilih Besar / Jumbo untuk smartboard)</small></span>
+            <div className="mm-seg" style={{ ["--n" as string]: 3 }}>
+              {UI_SCALES.map((u) => (
+                <button
+                  key={u.id}
+                  className={settings.uiScale === u.id ? "on" : ""}
+                  onClick={() => {
+                    sfx.click();
+                    onChangeSettings({ ...settings, uiScale: u.id });
+                  }}
+                >
+                  {u.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {canFullscreen && (
+            <div className="mm-field">
+              <span>Layar penuh</span>
+              <button className={`mm-btn ghost mm-fs ${fullscreen ? "on" : ""}`} onClick={toggleFullscreen}>
+                {fullscreen ? "⤡ Keluar layar penuh" : "⛶ Masuk layar penuh"}
+              </button>
+            </div>
+          )}
 
           <p className="mm-note">Pengaturan tersimpan otomatis di perangkat ini.</p>
           <button className="mm-btn" onClick={close}>Selesai</button>
