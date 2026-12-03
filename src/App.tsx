@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FC } from "react";
+import { useEffect, useMemo, useState, type FC, type ReactNode } from "react";
 import SplashScreen from "./components/SplashScreen";
 import menuImg from "./assets/dolan-menu.jpeg";
 import "./App.css";
@@ -13,10 +13,99 @@ const TEAMS: Record<TeamKey, string> = {
 };
 const KEYS = Object.keys(TEAMS) as TeamKey[];
 const SLIDES = ["1 · Menu", "2 · Arena", "3 · Hasil akhir"];
-const TOTAL_ROUNDS = 12;
-const QUESTION_TIME = 30; // detik per soal
-const FAST_AT = 20; // sisa waktu minimal untuk bonus cepat
 const FAST_BONUS = 50;
+
+type Panel = "pengaturan" | "profil" | "materi" | "keluar";
+
+interface Settings {
+  sound: boolean;
+  questionTime: number; // detik per soal
+  rounds: number; // jumlah musim tanam
+}
+interface Profile {
+  name: string;
+  stars: number;
+  diamonds: number;
+  games: number;
+  best: number;
+}
+const DEFAULT_SETTINGS: Settings = { sound: true, questionTime: 30, rounds: 12 };
+const DEFAULT_PROFILE: Profile = { name: "Pemain", stars: 0, diamonds: 0, games: 0, best: 0 };
+
+function load<T extends object>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? { ...fallback, ...JSON.parse(raw) } : fallback;
+  } catch {
+    return fallback;
+  }
+}
+function save(key: string, value: object) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    /* penyimpanan tidak tersedia */
+  }
+}
+
+// efek suara sederhana (tanpa file audio)
+function beep(ok: boolean) {
+  try {
+    const Ctx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const ctx = new Ctx();
+    (ok ? [660, 880] : [220, 160]).forEach((f, i) => {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = ok ? "triangle" : "sawtooth";
+      o.frequency.value = f;
+      g.gain.value = 0.08;
+      o.connect(g);
+      g.connect(ctx.destination);
+      o.start(ctx.currentTime + i * 0.12);
+      o.stop(ctx.currentTime + i * 0.12 + 0.12);
+    });
+    window.setTimeout(() => ctx.close(), 600);
+  } catch {
+    /* audio tidak tersedia */
+  }
+}
+
+const MATERI: { title: string; body: string[]; example: string[] }[] = [
+  {
+    title: "Apa itu fungsi?",
+    body: [
+      "Fungsi adalah aturan yang memasangkan setiap anggota himpunan asal (domain) dengan tepat satu anggota himpunan tujuan (kodomain).",
+      "Notasi f(x) dibaca “f dari x” dan menyatakan hasil aturan f untuk masukan x.",
+    ],
+    example: ["f(x) = 2x + 1", "f(3) = 2·3 + 1 = 7"],
+  },
+  {
+    title: "Fungsi komposisi",
+    body: [
+      "Komposisi menggabungkan dua fungsi. (f ∘ g)(x) berarti kerjakan g lebih dulu, lalu hasilnya dimasukkan ke f.",
+      "Urutan penting: (f ∘ g)(x) biasanya berbeda dari (g ∘ f)(x).",
+    ],
+    example: ["f(x) = x² dan g(x) = x + 1", "(f ∘ g)(2) = f(g(2)) = f(3) = 9"],
+  },
+  {
+    title: "Fungsi invers",
+    body: [
+      "Invers f⁻¹ membalik kerja fungsi f. Jika f(a) = b maka f⁻¹(b) = a.",
+      "Cara mencari: tulis y = f(x), jadikan x sebagai subjek, lalu tukar x dan y.",
+    ],
+    example: ["f(x) = 2x + 3 → x = (y − 3) / 2", "f⁻¹(x) = (x − 3) / 2, sehingga f⁻¹(11) = 4"],
+  },
+  {
+    title: "Cara bermain Rebut Sawah",
+    body: [
+      "Tiap giliran, tim memilih petak yang bersebelahan dengan sawahnya, lalu menjawab soal sebelum waktu habis.",
+      "Jawaban benar merebut petak dan menambah skor sebesar poin petak. Petak lawan (⚔) juga bisa direbut.",
+    ],
+    example: ["Jawab cepat di awal waktu untuk bonus +50", "Petak tengah (lumbung padi) bernilai 500"],
+  },
+];
 
 // A100 = milik tim A (100 poin) | s300 = petak bertunas | e300 = kosong | h500 = lumbung
 const START_BOARD: string[][] = [
@@ -110,6 +199,11 @@ const Grid: FC<GridProps> = ({ board, canPick, target, onPick }) => (
 
 const RebutSawah: FC = () => {
   const [slide, setSlide] = useState<number>(0); // 0 = Menu, 1 = Arena, 2 = Hasil akhir
+  const [panel, setPanel] = useState<Panel | null>(null);
+  const [settings, setSettings] = useState<Settings>(() => load("dolan-settings", DEFAULT_SETTINGS));
+  const [profile, setProfile] = useState<Profile>(() => load("dolan-profile", DEFAULT_PROFILE));
+  const fastAt = Math.max(1, settings.questionTime - 10);
+  const level = 1 + Math.floor(profile.stars / 20);
   const [board, setBoard] = useState<string[][]>(START_BOARD);
   const [round, setRound] = useState<number>(1);
   const [turn, setTurn] = useState<number>(0);
@@ -117,11 +211,11 @@ const RebutSawah: FC = () => {
   const [question, setQuestion] = useState<Question | null>(null);
   const [result, setResult] = useState<Result | null>(null);
   const [stats, setStats] = useState<{ right: number; total: number }>({ right: 0, total: 0 });
-  const [timeLeft, setTimeLeft] = useState<number>(QUESTION_TIME);
+  const [timeLeft, setTimeLeft] = useState<number>(settings.questionTime);
   const [bonus, setBonus] = useState<Record<TeamKey, number>>({ A: 0, B: 0, C: 0, D: 0 });
 
   const team = KEYS[turn % KEYS.length];
-  const done = round > TOTAL_ROUNDS;
+  const done = round > settings.rounds;
   const go = (i: number) => setSlide(Math.max(0, Math.min(2, i)));
 
   useEffect(() => {
@@ -133,6 +227,9 @@ const RebutSawah: FC = () => {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  useEffect(() => save("dolan-settings", settings), [settings]);
+  useEffect(() => save("dolan-profile", profile), [profile]);
+
   // hitung mundur soal; saat habis dianggap salah
   useEffect(() => {
     if (!question || result) return;
@@ -141,12 +238,13 @@ const RebutSawah: FC = () => {
         setTimeLeft(0);
         setResult({ ok: false, picked: -1, gain: 0, bonus: 0, from: null });
         setStats((s) => ({ ...s, total: s.total + 1 }));
+        if (settings.sound) beep(false);
       } else {
         setTimeLeft(timeLeft - 1);
       }
     }, 1000);
     return () => window.clearTimeout(id);
-  }, [question, result, timeLeft]);
+  }, [question, result, timeLeft, settings.sound]);
 
   const score = useMemo(() => {
     const s: Record<TeamKey, { n: number; s: number }> = {
@@ -191,7 +289,7 @@ const RebutSawah: FC = () => {
     setResult(null);
     setStats({ right: 0, total: 0 });
     setBonus({ A: 0, B: 0, C: 0, D: 0 });
-    setTimeLeft(QUESTION_TIME);
+    setTimeLeft(settings.questionTime);
     setSlide(to);
   };
 
@@ -201,7 +299,7 @@ const RebutSawah: FC = () => {
     setQuestion(list[Math.floor(Math.random() * list.length)]);
     setTarget([r, c]);
     setResult(null);
-    setTimeLeft(QUESTION_TIME);
+    setTimeLeft(settings.questionTime);
   };
 
   const answer = (i: number) => {
@@ -211,9 +309,10 @@ const RebutSawah: FC = () => {
     const ok = i === question.answer;
     const pts = Number(cell.slice(1));
     const prev = "ABCD".includes(cell[0]) ? (cell[0] as TeamKey) : null;
-    const extra = ok && timeLeft >= FAST_AT ? FAST_BONUS : 0;
+    const extra = ok && timeLeft >= fastAt ? FAST_BONUS : 0;
     setResult({ ok, picked: i, gain: ok ? pts : 0, bonus: extra, from: ok ? prev : null });
     setStats((s) => ({ right: s.right + (ok ? 1 : 0), total: s.total + 1 }));
+    if (settings.sound) beep(ok);
     if (ok) {
       // petak langsung jadi milik tim, skor naik saat itu juga
       setBoard((b) =>
@@ -230,11 +329,53 @@ const RebutSawah: FC = () => {
     const next = round + 1;
     setRound(next);
     setTurn((n) => n + 1);
-    if (next > TOTAL_ROUNDS) setSlide(2);
+    if (next > settings.rounds) {
+      // permainan selesai: perbarui profil
+      const top = Math.max(...KEYS.map((k) => score[k].s));
+      setProfile((p) => ({
+        ...p,
+        stars: p.stars + stats.right,
+        diamonds: p.diamonds + 1,
+        games: p.games + 1,
+        best: Math.max(p.best, top),
+      }));
+      setSlide(2);
+    }
   };
 
-  // Slide 1: foto menu layar penuh
-  if (slide === 0) return <MainMenu onStart={() => reset(1)} />;
+  // Slide 1: foto menu layar penuh, dan slide Pengaturan / Profil / Materi / Keluar
+  if (slide === 0) {
+    const back = () => setPanel(null);
+    if (panel === "pengaturan") {
+      return (
+        <PengaturanPanel
+          settings={settings}
+          onChange={setSettings}
+          onBack={back}
+          onReset={() => {
+            if (window.confirm("Hapus semua pengaturan dan data profil?")) {
+              setSettings(DEFAULT_SETTINGS);
+              setProfile(DEFAULT_PROFILE);
+            }
+          }}
+        />
+      );
+    }
+    if (panel === "profil") return <ProfilPanel profile={profile} level={level} onChange={setProfile} onBack={back} />;
+    if (panel === "materi") {
+      return (
+        <MateriPanel
+          onBack={back}
+          onPlay={() => {
+            setPanel(null);
+            reset(1);
+          }}
+        />
+      );
+    }
+    if (panel === "keluar") return <KeluarPanel onBack={back} />;
+    return <MainMenu onStart={() => reset(1)} onOpen={setPanel} profile={profile} level={level} />;
+  }
 
   return (
     <div className="rs">
@@ -267,7 +408,7 @@ const RebutSawah: FC = () => {
               <div className="side">
                 <div className="turn">
                   <small>
-                    {done ? "Permainan selesai" : `Musim tanam ${round} / ${TOTAL_ROUNDS} · Giliran menanam`}
+                    {done ? "Permainan selesai" : `Musim tanam ${round} / ${settings.rounds} · Giliran menanam`}
                   </small>
                   <h2>{done ? "Panen selesai" : TEAMS[team]}</h2>
                   <p>
@@ -277,7 +418,7 @@ const RebutSawah: FC = () => {
                   </p>
                 </div>
                 <div className="info">
-                  Ketuk petak yang menyala untuk membuka soal. Petak bertanda ⚔ milik tim lain bisa direbut. Jawab benar dalam {QUESTION_TIME - FAST_AT} detik pertama untuk bonus +{FAST_BONUS}. Petak tengah adalah <b>lumbung padi (500)</b>.
+                  Ketuk petak yang menyala untuk membuka soal. Petak bertanda ⚔ milik tim lain bisa direbut. Jawab benar dalam {settings.questionTime - fastAt} detik pertama untuk bonus +{FAST_BONUS}. Petak tengah adalah <b>lumbung padi (500)</b>.
                   {!done && (
                     <div style={{ marginTop: 12 }}>
                       <button className="skip" onClick={() => advance()} disabled={!!question}>
@@ -305,8 +446,8 @@ const RebutSawah: FC = () => {
               <h2>{done ? "Panen selesai, selamat!" : "Peringkat sementara"}</h2>
               <p>
                 {done
-                  ? `Musim tanam ${TOTAL_ROUNDS} dari ${TOTAL_ROUNDS} telah berakhir. Ini peringkat akhir tiap tim.`
-                  : `Musim tanam ${round} dari ${TOTAL_ROUNDS} sedang berjalan.`}
+                  ? `Musim tanam ${settings.rounds} dari ${settings.rounds} telah berakhir. Ini peringkat akhir tiap tim.`
+                  : `Musim tanam ${round} dari ${settings.rounds} sedang berjalan.`}
               </p>
               <div className="podium">
                 {podiumOrder.map((o) => {
@@ -343,7 +484,7 @@ const RebutSawah: FC = () => {
                     </small>
                     <span className={`clock ${timeLeft <= 10 && !result ? "warn" : ""}`}>{timeLeft} dtk</span>
                   </div>
-                  <div className="tbar"><i style={{ width: `${(timeLeft / QUESTION_TIME) * 100}%` }} /></div>
+                  <div className="tbar"><i style={{ width: `${(timeLeft / settings.questionTime) * 100}%` }} /></div>
                   <p>{question.q}</p>
                   {question.options.map((o, i) => (
                     <button
@@ -378,12 +519,26 @@ const RebutSawah: FC = () => {
   );
 };
 
-// Menu awal: gambar penuh dengan area klik transparan di atas tombol "Mulai"
-const MainMenu: FC<{ onStart: () => void }> = ({ onStart }) => (
+// Menu awal: gambar penuh dengan area klik transparan di atas tombol pada gambar
+const HOTSPOTS: { id: Panel; label: string; cls: string }[] = [
+  { id: "pengaturan", label: "Pengaturan", cls: "hs-set" },
+  { id: "profil", label: "Profil", cls: "hs-profil" },
+  { id: "materi", label: "Materi", cls: "hs-materi" },
+  { id: "keluar", label: "Keluar", cls: "hs-keluar" },
+];
+
+interface MainMenuProps {
+  onStart: () => void;
+  onOpen: (p: Panel) => void;
+  profile: Profile;
+  level: number;
+}
+
+const MainMenu: FC<MainMenuProps> = ({ onStart, onOpen, profile, level }) => (
   <div className="menu">
     <div className="menu-frame">
       <img src={menuImg} alt="Dolan PTI: Digital Olah Logika Ajar Nusantara" draggable={false} />
-      <button type="button" className="menu-start" aria-label="Mulai" onClick={onStart} />
+
       {/* Logo Rebut Sawah: menutupi avatar "R" pada gambar */}
       <span className="menu-logo">
         <svg viewBox="0 0 100 100" role="img" aria-label="Logo Rebut Sawah">
@@ -398,9 +553,197 @@ const MainMenu: FC<{ onStart: () => void }> = ({ onStart }) => (
           <path d="M50 47C50 40 56 38 60 39C60 45 56 48 50 47Z" fill="#2F9E44" />
         </svg>
       </span>
+
+      {/* Angka bintang, berlian, dan level dari profil */}
+      <span className="menu-num menu-stars">{profile.stars}</span>
+      <span className="menu-num menu-gems">{profile.diamonds}</span>
+      <span className="menu-num menu-level">Level {level}</span>
+
+      <button type="button" className="menu-start" aria-label="Mulai" onClick={onStart} />
+      {HOTSPOTS.map((h) => (
+        <button
+          key={h.id}
+          type="button"
+          className={`menu-hot ${h.cls}`}
+          aria-label={h.label}
+          onClick={() => onOpen(h.id)}
+        />
+      ))}
+      <button
+        type="button"
+        className="menu-hot hs-gear"
+        aria-label="Pengaturan"
+        onClick={() => onOpen("pengaturan")}
+      />
     </div>
   </div>
 );
+
+// ---------- Slide Pengaturan, Profil, Materi, Keluar ----------
+const PanelShell: FC<{ title: string; sub: string; onBack: () => void; children: ReactNode }> = ({
+  title,
+  sub,
+  onBack,
+  children,
+}) => (
+  <div className="rs">
+    <div className="stage">
+      <section>
+        <div className="board-screen">
+          <div className="top">
+            <div className="brand">
+              {title} <small>{sub}</small>
+            </div>
+            <button type="button" className="skip" onClick={onBack}>← Kembali ke menu</button>
+          </div>
+          <div className="panel">{children}</div>
+        </div>
+      </section>
+    </div>
+  </div>
+);
+
+interface PengaturanProps {
+  settings: Settings;
+  onChange: (s: Settings) => void;
+  onReset: () => void;
+  onBack: () => void;
+}
+
+const PengaturanPanel: FC<PengaturanProps> = ({ settings, onChange, onReset, onBack }) => (
+  <PanelShell title="Pengaturan" sub="Atur permainan sesukamu" onBack={onBack}>
+    <div className="set-card">
+      <div><b>Efek suara</b><small>Bunyi saat jawaban benar atau salah</small></div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={settings.sound}
+        aria-label="Efek suara"
+        className={`switch ${settings.sound ? "on" : ""}`}
+        onClick={() => onChange({ ...settings, sound: !settings.sound })}
+      />
+    </div>
+    <div className="set-card">
+      <div><b>Waktu menjawab</b><small>Batas waktu tiap soal</small></div>
+      <div className="seg">
+        {[20, 30, 45].map((v) => (
+          <button key={v} type="button" className={settings.questionTime === v ? "on" : ""} onClick={() => onChange({ ...settings, questionTime: v })}>
+            {v} dtk
+          </button>
+        ))}
+      </div>
+    </div>
+    <div className="set-card">
+      <div><b>Jumlah musim tanam</b><small>Makin banyak, makin lama permainannya</small></div>
+      <div className="seg">
+        {[6, 9, 12].map((v) => (
+          <button key={v} type="button" className={settings.rounds === v ? "on" : ""} onClick={() => onChange({ ...settings, rounds: v })}>
+            {v} musim
+          </button>
+        ))}
+      </div>
+    </div>
+    <div className="set-card">
+      <div><b>Hapus data</b><small>Kembalikan pengaturan dan profil ke awal</small></div>
+      <button type="button" className="danger" onClick={onReset}>Hapus data</button>
+    </div>
+    <p className="bar-note">Pengaturan tersimpan otomatis dan berlaku mulai permainan berikutnya.</p>
+  </PanelShell>
+);
+
+const ProfilPanel: FC<{ profile: Profile; level: number; onChange: (p: Profile) => void; onBack: () => void }> = ({
+  profile,
+  level,
+  onChange,
+  onBack,
+}) => (
+  <PanelShell title="Profil" sub="Data dan pencapaianmu" onBack={onBack}>
+    <div className="prof">
+      <div className="avatar">{(profile.name.trim()[0] ?? "P").toUpperCase()}</div>
+      <div>
+        <small className="bar-note">Nama pemain</small>
+        <input
+          className="name-input"
+          value={profile.name}
+          maxLength={16}
+          onChange={(e) => onChange({ ...profile, name: e.target.value })}
+          aria-label="Nama pemain"
+        />
+      </div>
+    </div>
+    <div>
+      <div className="bar-note">Level {level}: {profile.stars % 20} / 20 bintang menuju level berikutnya</div>
+      <div className="prog"><i style={{ width: `${((profile.stars % 20) / 20) * 100}%` }} /></div>
+    </div>
+    <div className="stats">
+      <div className="stat"><b>{level}</b><small>Level</small></div>
+      <div className="stat"><b>⭐ {profile.stars}</b><small>Bintang (1 per jawaban benar)</small></div>
+      <div className="stat"><b>💎 {profile.diamonds}</b><small>Berlian (1 per permainan selesai)</small></div>
+      <div className="stat"><b>{profile.games}</b><small>Permainan selesai</small></div>
+      <div className="stat"><b>{profile.best}</b><small>Skor tim tertinggi</small></div>
+    </div>
+  </PanelShell>
+);
+
+const MateriPanel: FC<{ onBack: () => void; onPlay: () => void }> = ({ onBack, onPlay }) => {
+  const [i, setI] = useState<number>(0);
+  const m = MATERI[i];
+  const last = i === MATERI.length - 1;
+  return (
+    <PanelShell title="Materi" sub="Bab 2 · Fungsi" onBack={onBack}>
+      <div className="mcard">
+        <h3>{i + 1}. {m.title}</h3>
+        {m.body.map((p) => <p key={p}>{p}</p>)}
+        <div className="mex">{m.example.map((l) => <div key={l}>{l}</div>)}</div>
+      </div>
+      <div className="mnav">
+        <button type="button" className="skip" disabled={i === 0} onClick={() => setI(i - 1)}>‹ Sebelumnya</button>
+        <div className="dots">
+          {MATERI.map((x, n) => <i key={x.title} className={n === i ? "on" : ""} />)}
+        </div>
+        {last ? (
+          <button type="button" className="start" onClick={onPlay}>Mulai bermain</button>
+        ) : (
+          <button type="button" className="skip" onClick={() => setI(i + 1)}>Berikutnya ›</button>
+        )}
+      </div>
+    </PanelShell>
+  );
+};
+
+const KeluarPanel: FC<{ onBack: () => void }> = ({ onBack }) => {
+  const [bye, setBye] = useState<boolean>(false);
+  const quit = () => {
+    setBye(true);
+    try {
+      window.close(); // hanya berhasil bila tab dibuka lewat skrip
+    } catch {
+      /* diabaikan */
+    }
+  };
+  return (
+    <PanelShell title="Keluar" sub="Sampai jumpa lagi" onBack={onBack}>
+      <div className="bye">
+        {bye ? (
+          <>
+            <h2>Sampai jumpa! 👋</h2>
+            <p>Terima kasih sudah bermain Dolan PTI. Kamu boleh menutup tab ini. Progresmu sudah tersimpan.</p>
+            <button type="button" className="start" onClick={onBack}>Kembali ke menu</button>
+          </>
+        ) : (
+          <>
+            <h2>Yakin mau keluar?</h2>
+            <p>Permainan yang sedang berjalan tidak akan dilanjutkan, tetapi profil dan pengaturanmu tetap tersimpan.</p>
+            <div className="row-btn">
+              <button type="button" className="start" onClick={onBack}>Tetap bermain</button>
+              <button type="button" className="danger" onClick={quit}>Ya, keluar</button>
+            </div>
+          </>
+        )}
+      </div>
+    </PanelShell>
+  );
+};
 
 const App: FC = () => {
   const [loading, setLoading] = useState<boolean>(true);
