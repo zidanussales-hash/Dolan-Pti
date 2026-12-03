@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FC } from "react";
 import SplashScreen from "./components/SplashScreen";
+import menuImg from "./assets/dolan-menu.jpeg";
 import "./App.css";
 
 type TeamKey = "A" | "B" | "C" | "D";
@@ -11,9 +12,11 @@ const TEAMS: Record<TeamKey, string> = {
   D: "Tim Musi",
 };
 const KEYS = Object.keys(TEAMS) as TeamKey[];
-const MEMBERS: Record<TeamKey, number> = { A: 7, B: 6, C: 8, D: 6 };
-const SLIDES = ["1 · Lobi", "2 · Arena", "3 · Hasil akhir"];
+const SLIDES = ["1 · Menu", "2 · Arena", "3 · Hasil akhir"];
 const TOTAL_ROUNDS = 12;
+const QUESTION_TIME = 30; // detik per soal
+const FAST_AT = 20; // sisa waktu minimal untuk bonus cepat
+const FAST_BONUS = 50;
 
 // A100 = milik tim A (100 poin) | s300 = petak bertunas | e300 = kosong | h500 = lumbung
 const START_BOARD: string[][] = [
@@ -35,20 +38,32 @@ const QUESTIONS: Record<string, Question[]> = {
   "100": [
     { q: "Jika f(x) = 2x + 1, berapakah f(3)?", options: ["5", "6", "7", "8"], answer: 2 },
     { q: "Jika f(x) = x − 4, berapakah f(10)?", options: ["4", "6", "14", "40"], answer: 1 },
+    { q: "Jika f(x) = 5x, berapakah f(4)?", options: ["9", "20", "25", "45"], answer: 1 },
   ],
   "200": [
     { q: "Jika f(x) = x² dan g(x) = x + 1, berapakah (f ∘ g)(2)?", options: ["5", "6", "9", "4"], answer: 2 },
     { q: "Jika f(x) = 3x dan g(x) = x − 2, berapakah (g ∘ f)(4)?", options: ["10", "12", "6", "14"], answer: 0 },
+    { q: "Jika f(x) = x + 5 dan g(x) = 2x, berapakah (f ∘ g)(3)?", options: ["11", "16", "13", "10"], answer: 0 },
   ],
   "300": [
     { q: "Jika f(x) = x² − 3x, berapakah f(5)?", options: ["10", "15", "25", "20"], answer: 0 },
     { q: "Jika f(x) = 2x + 3, berapakah f⁻¹(11)?", options: ["4", "7", "5", "19"], answer: 0 },
+    { q: "Jika f(x) = (x + 1) / 2, berapakah f⁻¹(3)?", options: ["5", "7", "2", "8"], answer: 0 },
   ],
   "500": [
     { q: "Jika f(x) = 2x − 1 dan g(x) = x² + 1, berapakah (f ∘ g)(3)?", options: ["19", "17", "21", "11"], answer: 0 },
     { q: "Jika f(x) = x + 2 dan g(x) = 3x, berapakah (g ∘ f)(4)?", options: ["14", "18", "12", "20"], answer: 1 },
+    { q: "Jika f(x) = x² dan g(x) = 2x − 3, berapakah (g ∘ f)(4)?", options: ["13", "5", "29", "19"], answer: 2 },
   ],
 };
+
+interface Result {
+  ok: boolean;
+  picked: number; // -1 = waktu habis
+  gain: number;
+  bonus: number;
+  from: TeamKey | null; // tim yang petaknya direbut
+}
 
 interface GridProps {
   board: string[][];
@@ -71,6 +86,7 @@ const Grid: FC<GridProps> = ({ board, canPick, target, onPick }) => (
           t === "h" ? "home" : "",
           t === "s" ? "sprout" : "",
           selectable ? "sel" : "",
+          selectable && own ? "steal" : "",
           target && target[0] === r && target[1] === c ? "pick" : "",
         ]
           .filter(Boolean)
@@ -93,16 +109,18 @@ const Grid: FC<GridProps> = ({ board, canPick, target, onPick }) => (
 );
 
 const RebutSawah: FC = () => {
-  const [slide, setSlide] = useState<number>(0);
+  const [slide, setSlide] = useState<number>(0); // 0 = Menu, 1 = Arena, 2 = Hasil akhir
   const [board, setBoard] = useState<string[][]>(START_BOARD);
   const [round, setRound] = useState<number>(1);
   const [turn, setTurn] = useState<number>(0);
   const [target, setTarget] = useState<[number, number] | null>(null);
   const [question, setQuestion] = useState<Question | null>(null);
-  const [result, setResult] = useState<{ ok: boolean; picked: number } | null>(null);
+  const [result, setResult] = useState<Result | null>(null);
   const [stats, setStats] = useState<{ right: number; total: number }>({ right: 0, total: 0 });
+  const [timeLeft, setTimeLeft] = useState<number>(QUESTION_TIME);
+  const [bonus, setBonus] = useState<Record<TeamKey, number>>({ A: 0, B: 0, C: 0, D: 0 });
 
-  const team = KEYS[turn];
+  const team = KEYS[turn % KEYS.length];
   const done = round > TOTAL_ROUNDS;
   const go = (i: number) => setSlide(Math.max(0, Math.min(2, i)));
 
@@ -115,6 +133,21 @@ const RebutSawah: FC = () => {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  // hitung mundur soal; saat habis dianggap salah
+  useEffect(() => {
+    if (!question || result) return;
+    const id = window.setTimeout(() => {
+      if (timeLeft <= 1) {
+        setTimeLeft(0);
+        setResult({ ok: false, picked: -1, gain: 0, bonus: 0, from: null });
+        setStats((s) => ({ ...s, total: s.total + 1 }));
+      } else {
+        setTimeLeft(timeLeft - 1);
+      }
+    }, 1000);
+    return () => window.clearTimeout(id);
+  }, [question, result, timeLeft]);
+
   const score = useMemo(() => {
     const s: Record<TeamKey, { n: number; s: number }> = {
       A: { n: 0, s: 0 }, B: { n: 0, s: 0 }, C: { n: 0, s: 0 }, D: { n: 0, s: 0 },
@@ -126,8 +159,11 @@ const RebutSawah: FC = () => {
         s[k].s += Number(c.slice(1));
       }
     });
+    KEYS.forEach((k) => {
+      s[k].s += bonus[k];
+    });
     return s;
-  }, [board]);
+  }, [board, bonus]);
 
   const ranking = useMemo(
     () => KEYS.map((k) => ({ k, s: score[k].s })).sort((a, b) => b.s - a.s),
@@ -140,7 +176,7 @@ const RebutSawah: FC = () => {
   // petak boleh dipilih bila belum dimiliki dan bersebelahan dengan sawah tim yang sedang giliran
   const canPick = (r: number, c: number): boolean => {
     if (done || question) return false;
-    if ("ABCD".includes(board[r][c][0])) return false;
+    if (board[r][c][0] === team) return false;
     return [[1, 0], [-1, 0], [0, 1], [0, -1]].some(
       ([dr, dc]) => board[r + dr]?.[c + dc]?.[0] === team
     );
@@ -154,6 +190,8 @@ const RebutSawah: FC = () => {
     setQuestion(null);
     setResult(null);
     setStats({ right: 0, total: 0 });
+    setBonus({ A: 0, B: 0, C: 0, D: 0 });
+    setTimeLeft(QUESTION_TIME);
     setSlide(to);
   };
 
@@ -163,32 +201,40 @@ const RebutSawah: FC = () => {
     setQuestion(list[Math.floor(Math.random() * list.length)]);
     setTarget([r, c]);
     setResult(null);
+    setTimeLeft(QUESTION_TIME);
   };
 
   const answer = (i: number) => {
-    if (!question || result) return;
+    if (!question || !target || result) return;
+    const [r, c] = target;
+    const cell = board[r][c];
     const ok = i === question.answer;
-    setResult({ ok, picked: i });
+    const pts = Number(cell.slice(1));
+    const prev = "ABCD".includes(cell[0]) ? (cell[0] as TeamKey) : null;
+    const extra = ok && timeLeft >= FAST_AT ? FAST_BONUS : 0;
+    setResult({ ok, picked: i, gain: ok ? pts : 0, bonus: extra, from: ok ? prev : null });
     setStats((s) => ({ right: s.right + (ok ? 1 : 0), total: s.total + 1 }));
+    if (ok) {
+      // petak langsung jadi milik tim, skor naik saat itu juga
+      setBoard((b) =>
+        b.map((row, y) => row.map((v, x) => (y === r && x === c ? `${team}${v.slice(1)}` : v)))
+      );
+      if (extra) setBonus((bn) => ({ ...bn, [team]: bn[team] + extra }));
+    }
   };
 
-  const advance = (claim: boolean) => {
-    if (claim && target) {
-      const [r, c] = target;
-      setBoard((b) =>
-        b.map((row, i) =>
-          row.map((cell, j) => (i === r && j === c ? `${team}${cell.slice(1)}` : cell))
-        )
-      );
-    }
+  const advance = () => {
     setQuestion(null);
     setTarget(null);
     setResult(null);
     const next = round + 1;
     setRound(next);
-    setTurn((t) => (t + 1) % KEYS.length);
+    setTurn((n) => n + 1);
     if (next > TOTAL_ROUNDS) setSlide(2);
   };
+
+  // Slide 1: foto menu layar penuh
+  if (slide === 0) return <MainMenu onStart={() => reset(1)} />;
 
   return (
     <div className="rs">
@@ -215,22 +261,6 @@ const RebutSawah: FC = () => {
               <button className="arr" aria-label="Berikutnya" onClick={() => go(slide + 1)}>›</button>
             </div>
 
-            {/* Slide 1: Lobi */}
-            <div className={`lobby slide block ${slide === 0 ? "show" : ""}`}>
-              <h2>Menunggu semua tim siap</h2>
-              <p>Minta siswa membuka aplikasi dan memasukkan kode ruang <b>615 207</b>.</p>
-              <div className="teams">
-                {KEYS.map((k) => (
-                  <div key={k} className={`tcard ${k}`} style={{ background: `var(--${k})` }}>
-                    <span className="badge" style={{ color: "var(--ink)" }}>{k}</span>
-                    <b>{TEAMS[k]}</b>
-                    <small>{MEMBERS[k]} anggota · siap</small>
-                  </div>
-                ))}
-              </div>
-              <button className="start" onClick={() => reset(1)}>Mulai permainan</button>
-            </div>
-
             {/* Slide 2: Arena */}
             <div className={`main slide ${slide === 1 ? "show" : ""}`}>
               <Grid board={board} canPick={canPick} target={target} onPick={pick} />
@@ -247,10 +277,10 @@ const RebutSawah: FC = () => {
                   </p>
                 </div>
                 <div className="info">
-                  Ketuk petak yang menyala untuk membuka soal. Petak tengah adalah <b>lumbung padi (500)</b>: soal tersulit, panen terbesar.
+                  Ketuk petak yang menyala untuk membuka soal. Petak bertanda ⚔ milik tim lain bisa direbut. Jawab benar dalam {QUESTION_TIME - FAST_AT} detik pertama untuk bonus +{FAST_BONUS}. Petak tengah adalah <b>lumbung padi (500)</b>.
                   {!done && (
                     <div style={{ marginTop: 12 }}>
-                      <button className="skip" onClick={() => advance(false)} disabled={!!question}>
+                      <button className="skip" onClick={() => advance()} disabled={!!question}>
                         Lewati giliran
                       </button>
                     </div>
@@ -262,7 +292,7 @@ const RebutSawah: FC = () => {
                     <div className="row" key={k}>
                       <span className={`badge b${k}`}>{k}</span>
                       <span className="n">{TEAMS[k]}</span>
-                      <span className="c">{score[k].n} petak</span>
+                      <span className="c">{score[k].n} petak{bonus[k] ? ` · bonus ${bonus[k]}` : ""}</span>
                       <span className="s">{score[k].s}</span>
                     </div>
                   ))}
@@ -307,9 +337,13 @@ const RebutSawah: FC = () => {
             {question && target && (
               <div className="modal">
                 <div className="dialog">
-                  <small>
-                    {TEAMS[team]} · petak {target[0] + 1}-{target[1] + 1} · {board[target[0]][target[1]].slice(1)} poin
-                  </small>
+                  <div className="dhead">
+                    <small>
+                      {TEAMS[team]} · petak {target[0] + 1}-{target[1] + 1} · {board[target[0]][target[1]].slice(1)} poin
+                    </small>
+                    <span className={`clock ${timeLeft <= 10 && !result ? "warn" : ""}`}>{timeLeft} dtk</span>
+                  </div>
+                  <div className="tbar"><i style={{ width: `${(timeLeft / QUESTION_TIME) * 100}%` }} /></div>
                   <p>{question.q}</p>
                   {question.options.map((o, i) => (
                     <button
@@ -325,9 +359,13 @@ const RebutSawah: FC = () => {
                   {result && (
                     <>
                       <div className="feedback">
-                        {result.ok ? "Benar! Petak ini jadi milik timmu." : "Belum tepat. Petak tetap kosong."}
+                        {result.ok
+                          ? `Benar! +${result.gain} poin${result.bonus ? `, bonus cepat +${result.bonus}` : ""}${result.from ? `, petak direbut dari ${TEAMS[result.from]}` : ""}.`
+                          : result.picked < 0
+                            ? "Waktu habis. Petak tidak berubah."
+                            : "Belum tepat. Petak tidak berubah."}
                       </div>
-                      <button className="start" onClick={() => advance(result.ok)}>Lanjut</button>
+                      <button className="start" onClick={() => advance()}>Lanjut</button>
                     </>
                   )}
                 </div>
@@ -339,6 +377,30 @@ const RebutSawah: FC = () => {
     </div>
   );
 };
+
+// Menu awal: gambar penuh dengan area klik transparan di atas tombol "Mulai"
+const MainMenu: FC<{ onStart: () => void }> = ({ onStart }) => (
+  <div className="menu">
+    <div className="menu-frame">
+      <img src={menuImg} alt="Dolan PTI: Digital Olah Logika Ajar Nusantara" draggable={false} />
+      <button type="button" className="menu-start" aria-label="Mulai" onClick={onStart} />
+      {/* Logo Rebut Sawah: menutupi avatar "R" pada gambar */}
+      <span className="menu-logo">
+        <svg viewBox="0 0 100 100" role="img" aria-label="Logo Rebut Sawah">
+          <circle cx="50" cy="50" r="48" fill="#241B3D" stroke="#fff" strokeWidth="5" />
+          <rect x="22" y="22" width="26" height="26" rx="7" fill="#FF6B5B" />
+          <rect x="52" y="22" width="26" height="26" rx="7" fill="#FFC247" />
+          <rect x="22" y="52" width="26" height="26" rx="7" fill="#1FB5A8" />
+          <rect x="52" y="52" width="26" height="26" rx="7" fill="#8A6CFF" />
+          <circle cx="50" cy="50" r="15" fill="#fff" />
+          <path d="M50 59V47" stroke="#2F9E44" strokeWidth="3.5" strokeLinecap="round" fill="none" />
+          <path d="M50 49C50 42 44 40 40 41C40 47 44 50 50 49Z" fill="#51CF66" />
+          <path d="M50 47C50 40 56 38 60 39C60 45 56 48 50 47Z" fill="#2F9E44" />
+        </svg>
+      </span>
+    </div>
+  </div>
+);
 
 const App: FC = () => {
   const [loading, setLoading] = useState<boolean>(true);
