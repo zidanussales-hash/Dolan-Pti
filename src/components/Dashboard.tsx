@@ -1,6 +1,7 @@
 import { useContext, useEffect, useState, type FC } from "react";
 import { SettingsContext } from "../settings";
 import { sfx } from "../sound";
+import { loadQuizProgress, recordQuizResult, type QuizProgress } from "../quizProgress";
 import "./Dashboard.css";
 import halamann3 from "../assets/halamann3.png";
 import halamann3Mobile from "../assets/halamann3-mobile.png";
@@ -11,17 +12,7 @@ interface Topic {
   id: string;
   title: string;
   emoji: string;
-  lessons: number;
-  done: number;
   color: string;
-}
-
-interface Player {
-  name: string;
-  points: number;
-  avatar: string;
-  /** true = pemain ini adalah user (namanya diambil dari Pengaturan) */
-  me?: boolean;
 }
 
 interface Question {
@@ -29,77 +20,69 @@ interface Question {
   options: string[];
   answer: number;
   explain: string;
+  visual?: string;
 }
 
-const USER = { level: 7, xp: 680, xpNext: 1000, streak: 5, points: 2450, badges: 12 };
-
 const TOPICS: Topic[] = [
-  { id: "logika", title: "Logika Dasar", emoji: "🧩", lessons: 12, done: 9, color: "#3b82f6" },
-  { id: "algo", title: "Algoritma", emoji: "🔁", lessons: 15, done: 6, color: "#8b5cf6" },
-  { id: "prog", title: "Pemrograman", emoji: "💻", lessons: 20, done: 8, color: "#06b6d4" },
-  { id: "web", title: "Desain Web", emoji: "🎨", lessons: 10, done: 3, color: "#ec4899" },
-  { id: "db", title: "Basis Data", emoji: "🗄️", lessons: 14, done: 2, color: "#f59e0b" },
-  { id: "net", title: "Jaringan", emoji: "🌐", lessons: 11, done: 0, color: "#10b981" },
+  { id: "gambar", title: "Tebak Gambar", emoji: "🖼️", color: "#3b82f6" },
+  { id: "huruf", title: "Tebak Huruf", emoji: "🔤", color: "#8b5cf6" },
+  { id: "bentuk", title: "Tebak Bentuk", emoji: "🔷", color: "#06b6d4" },
+  { id: "warna", title: "Tebak Warna", emoji: "🎨", color: "#ec4899" },
+  { id: "cocok", title: "Cocokkan Bentuk", emoji: "🧩", color: "#f59e0b" },
+  { id: "benda", title: "Tebak Benda", emoji: "🔎", color: "#10b981" },
 ];
 
 const QUIZ: Record<string, Question[]> = {
-  logika: [
-    { q: "Hasil dari TRUE AND FALSE adalah ...", options: ["TRUE", "FALSE", "NULL", "ERROR"], answer: 1, explain: "AND hanya bernilai TRUE jika kedua sisi bernilai TRUE." },
-    { q: "Pola: 2, 4, 8, 16, ... angka berikutnya?", options: ["24", "30", "32", "64"], answer: 2, explain: "Setiap angka dikali 2, jadi 16 × 2 = 32." },
-    { q: "Operator NOT mengubah TRUE menjadi ...", options: ["FALSE", "TRUE", "NULL", "2"], answer: 0, explain: "NOT membalikkan nilai logika." },
-    { q: "Semua kucing adalah hewan. Tom adalah kucing. Maka Tom adalah ...", options: ["Tumbuhan", "Hewan", "Manusia", "Robot"], answer: 1, explain: "Kesimpulan dari silogisme: Tom termasuk kucing, kucing termasuk hewan." },
+  gambar: [
+    { q: "Gambar apakah ini?", visual: "🍉", options: ["Semangka", "Apel", "Jeruk", "Mangga"], answer: 0, explain: "Betul, ini semangka. Kulitnya hijau dan bagian dalamnya merah." },
+    { q: "Hewan apakah yang suka melompat dan punya kantong?", visual: "🦘", options: ["Kelinci", "Kanguru", "Kucing", "Kuda"], answer: 1, explain: "Kanguru dikenal suka melompat dan memiliki kantong untuk anaknya." },
+    { q: "Benda apakah yang dipakai saat hujan?", visual: "☂️", options: ["Kacamata", "Payung", "Topi pesta", "Kipas"], answer: 1, explain: "Payung membantu kita tetap terlindung dari hujan." },
+    { q: "Buah apakah yang bentuknya kuning dan panjang?", visual: "🍌", options: ["Pisang", "Anggur", "Stroberi", "Kelapa"], answer: 0, explain: "Pisang biasanya berwarna kuning dan bentuknya memanjang." },
   ],
-  algo: [
-    { q: "Urutan langkah sistematis untuk menyelesaikan masalah disebut ...", options: ["Variabel", "Algoritma", "Kompilasi", "Database"], answer: 1, explain: "Algoritma adalah langkah-langkah logis untuk menyelesaikan masalah." },
-    { q: "Bentuk flowchart untuk percabangan (ya/tidak) adalah ...", options: ["Persegi panjang", "Belah ketupat", "Oval", "Lingkaran"], answer: 1, explain: "Belah ketupat dipakai untuk keputusan." },
-    { q: "Mengulang langkah berkali-kali disebut ...", options: ["Percabangan", "Perulangan", "Urutan", "Deklarasi"], answer: 1, explain: "Perulangan (loop/iterasi) mengulang instruksi sampai syarat terpenuhi." },
-    { q: "Pencarian yang membagi data terurut menjadi dua bagian adalah ...", options: ["Linear Search", "Binary Search", "Bubble Sort", "Stack"], answer: 1, explain: "Binary Search membuang separuh data di setiap langkah." },
+  huruf: [
+    { q: "Huruf awal dari nama gambar ini adalah ...", visual: "🍎", options: ["A", "B", "C", "D"], answer: 0, explain: "Apel dimulai dengan huruf A." },
+    { q: "Huruf apa yang hilang? A, B, __, D", visual: "?", options: ["E", "C", "F", "G"], answer: 1, explain: "Urutan hurufnya A, B, C, D. Huruf yang hilang adalah C." },
+    { q: "Kata 'BOLA' dimulai dengan huruf ...", visual: "⚽", options: ["B", "O", "L", "A"], answer: 0, explain: "Huruf pertama pada kata BOLA adalah B." },
+    { q: "Pilih huruf yang sama dengan contoh!", visual: "M", options: ["N", "W", "M", "V"], answer: 2, explain: "Huruf yang sama dengan contoh adalah M." },
   ],
-  prog: [
-    { q: "Simbol untuk memberi nilai ke variabel adalah ...", options: ["==", "=", "=>", "!="], answer: 1, explain: "Tanda = adalah operator penugasan (assignment)." },
-    { q: "Tipe data untuk menyimpan teks adalah ...", options: ["Integer", "Boolean", "String", "Float"], answer: 2, explain: "String berisi rangkaian karakter atau teks." },
-    { q: "Hasil dari 7 % 3 adalah ...", options: ["1", "2", "3", "0"], answer: 0, explain: "Operator % menghasilkan sisa bagi: 7 dibagi 3 bersisa 1." },
-    { q: "Fungsi untuk menampilkan teks di konsol JavaScript adalah ...", options: ["console.log()", "print.out()", "echo()", "say()"], answer: 0, explain: "console.log() mencetak nilai ke konsol browser." },
+  bentuk: [
+    { q: "Bentuk apakah yang punya tiga sisi?", visual: "🔺", options: ["⚪ Lingkaran", "🔺 Segitiga", "🟦 Persegi", "🥚 Oval"], answer: 1, explain: "Segitiga memiliki tiga sisi dan tiga sudut." },
+    { q: "Bentuk apakah yang bundar tanpa sudut?", visual: "🟠", options: ["🟦 Persegi", "🔺 Segitiga", "⚪ Lingkaran", "▭ Persegi panjang"], answer: 2, explain: "Lingkaran bundar dan tidak memiliki sudut." },
+    { q: "Bentuk apakah yang memiliki empat sisi sama panjang?", visual: "🟦", options: ["🔺 Segitiga", "🟦 Persegi", "⚪ Lingkaran", "⭐ Bintang"], answer: 1, explain: "Persegi mempunyai empat sisi yang sama panjang." },
+    { q: "Atap rumah biasanya mirip bentuk ...", visual: "🏠", options: ["🔺 Segitiga", "⚪ Lingkaran", "🥚 Oval", "💜 Hati"], answer: 0, explain: "Banyak atap rumah tampak seperti segitiga." },
   ],
-  web: [
-    { q: "HTML adalah singkatan dari ...", options: ["HyperText Markup Language", "High Text Machine Language", "Hyper Tool Multi Language", "Home Text Markup Link"], answer: 0, explain: "HTML = HyperText Markup Language." },
-    { q: "Bahasa untuk mengatur tampilan halaman web adalah ...", options: ["HTML", "CSS", "SQL", "PHP"], answer: 1, explain: "CSS mengatur warna, ukuran, dan tata letak." },
-    { q: "Tag HTML untuk judul paling besar adalah ...", options: ["<p>", "<h6>", "<h1>", "<head>"], answer: 2, explain: "<h1> adalah heading level tertinggi." },
-    { q: "Properti CSS untuk mengubah warna teks adalah ...", options: ["background", "color", "font-size", "margin"], answer: 1, explain: "Properti color mengatur warna teks." },
+  warna: [
+    { q: "Apa nama warna benda ini?", visual: "🟥", options: ["Merah", "Biru", "Kuning", "Hijau"], answer: 0, explain: "Warna pada gambar adalah merah." },
+    { q: "Pilih warna langit cerah!", visual: "☀️", options: ["Ungu", "Biru", "Cokelat", "Abu-abu"], answer: 1, explain: "Langit cerah biasanya tampak biru." },
+    { q: "Daun segar biasanya berwarna ...", visual: "🍃", options: ["Hijau", "Merah muda", "Hitam", "Jingga"], answer: 0, explain: "Daun segar umumnya berwarna hijau." },
+    { q: "Warna matahari pada gambar ini adalah ...", visual: "🟡", options: ["Biru", "Ungu", "Kuning", "Cokelat"], answer: 2, explain: "Matahari sering digambarkan berwarna kuning." },
   ],
-  db: [
-    { q: "Perintah SQL untuk mengambil data adalah ...", options: ["INSERT", "SELECT", "DELETE", "UPDATE"], answer: 1, explain: "SELECT dipakai untuk membaca data dari tabel." },
-    { q: "Kunci yang mengidentifikasi setiap baris secara unik adalah ...", options: ["Foreign Key", "Primary Key", "Index", "View"], answer: 1, explain: "Primary Key bersifat unik dan tidak boleh kosong." },
-    { q: "Kumpulan data terstruktur yang disimpan di komputer disebut ...", options: ["Basis data", "Browser", "Kompiler", "Router"], answer: 0, explain: "Basis data (database) menyimpan data secara terstruktur." },
-    { q: "Perintah SQL untuk menambah data baru adalah ...", options: ["SELECT", "DROP", "INSERT", "ALTER"], answer: 2, explain: "INSERT INTO menambahkan baris baru ke tabel." },
+  cocok: [
+    { q: "Cari bentuk yang sama dengan contoh!", visual: "🔺", options: ["🔵 Lingkaran", "🔺 Segitiga", "🟦 Persegi", "⭐ Bintang"], answer: 1, explain: "Pasangan yang sama adalah segitiga." },
+    { q: "Pasangkan bentuk ini dengan bentuk yang sama!", visual: "🟦", options: ["🟩 Persegi", "🔴 Lingkaran", "🔶 Belah ketupat", "🔺 Segitiga"], answer: 0, explain: "Keduanya berbentuk persegi, walaupun warnanya berbeda." },
+    { q: "Bentuk mana yang sama dengan contoh?", visual: "⚪", options: ["⬜ Persegi", "⚪ Lingkaran", "🔻 Segitiga", "⭐ Bintang"], answer: 1, explain: "Contoh dan jawabannya sama-sama berbentuk lingkaran." },
+    { q: "Temukan pasangan bentuk yang serupa!", visual: "🔶", options: ["🟠 Lingkaran", "🔷 Belah ketupat", "🟥 Persegi", "🔺 Segitiga"], answer: 1, explain: "Keduanya berbentuk belah ketupat." },
   ],
-  net: [
-    { q: "IP pada IP Address adalah singkatan dari ...", options: ["Internet Protocol", "Internal Port", "Input Process", "Instant Packet"], answer: 0, explain: "IP = Internet Protocol." },
-    { q: "Perangkat yang menghubungkan jaringan ke internet adalah ...", options: ["Printer", "Router", "Monitor", "Keyboard"], answer: 1, explain: "Router meneruskan data antar jaringan." },
-    { q: "Protokol web yang terenkripsi dan aman adalah ...", options: ["HTTP", "FTP", "HTTPS", "SMTP"], answer: 2, explain: "HTTPS memakai enkripsi TLS." },
-    { q: "WWW adalah singkatan dari ...", options: ["World Wide Web", "World Web Wire", "Wide World Web", "Web World Wide"], answer: 0, explain: "WWW = World Wide Web." },
+  benda: [
+    { q: "Benda apakah yang menunjukkan waktu?", visual: "🕰️", options: ["Jam", "Piring", "Bantal", "Sapu"], answer: 0, explain: "Jam membantu kita mengetahui waktu." },
+    { q: "Benda apakah yang dipakai untuk menulis di buku?", visual: "✏️", options: ["Sendok", "Pensil", "Bola", "Sisir"], answer: 1, explain: "Pensil digunakan untuk menulis atau menggambar." },
+    { q: "Benda apakah yang membantu kita menelepon keluarga?", visual: "📱", options: ["Telepon", "Sepatu", "Gelas", "Payung"], answer: 0, explain: "Telepon dapat digunakan untuk menghubungi keluarga." },
+    { q: "Benda apakah yang digunakan untuk membawa buku ke sekolah?", visual: "🎒", options: ["Koper", "Tas sekolah", "Panci", "Bantal"], answer: 1, explain: "Tas sekolah digunakan untuk membawa buku dan alat belajar." },
   ],
 };
 
-const PLAYERS: Player[] = [
-  { name: "Aulia", points: 3820, avatar: "🦊" },
-  { name: "Bagas", points: 3510, avatar: "🐼" },
-  { name: "Citra", points: 3105, avatar: "🐱" },
-  { name: "Sobat Dolan", points: 2450, avatar: "🦉", me: true },
-  { name: "Dimas", points: 2290, avatar: "🐯" },
-];
-
-const WEEK = [
-  { d: "Sen", v: 40 },
-  { d: "Sel", v: 70 },
-  { d: "Rab", v: 55 },
-  { d: "Kam", v: 90 },
-  { d: "Jum", v: 65 },
-  { d: "Sab", v: 0 },
-  { d: "Min", v: 0 },
-];
-
-const BADGES = ["🏅", "🔥", "⭐", "🧠", "🚀", "🎯", "💡", "🏆"];
+const COLOR_SWATCH: Record<string, string> = {
+  Merah: "#ef4444",
+  Biru: "#3b82f6",
+  Kuning: "#facc15",
+  Hijau: "#22c55e",
+  Ungu: "#8b5cf6",
+  Cokelat: "#9a5b32",
+  "Abu-abu": "#94a3b8",
+  "Merah muda": "#f472b6",
+  Jingga: "#f97316",
+  Hitam: "#1e293b",
+};
 
 const NAV: { id: Tab; label: string; icon: string }[] = [
   { id: "beranda", label: "Beranda", icon: "🏠" },
@@ -108,46 +91,12 @@ const NAV: { id: Tab; label: string; icon: string }[] = [
   { id: "profil", label: "Profil", icon: "🙂" },
 ];
 
-const Ring: FC<{ pct: number; color: string; children?: React.ReactNode }> = ({ pct, color, children }) => (
-  <div className="ring" style={{ background: `conic-gradient(${color} ${pct * 3.6}deg, var(--blue-100) 0)` }}>
-    <div className="ring-in">{children}</div>
-  </div>
-);
-
-const TopicCard: FC<{ t: Topic; onPlay: (id: string) => void }> = ({ t, onPlay }) => {
-  const pct = Math.round((t.done / t.lessons) * 100);
-  return (
-    <button className="topic" style={{ ["--c" as string]: t.color }} onClick={() => onPlay(t.id)}>
-      <Ring pct={pct} color={t.color}>
-        <span className="topic-emoji">{t.emoji}</span>
-      </Ring>
-      <div className="topic-body">
-        <h3>{t.title}</h3>
-        <p>{t.done}/{t.lessons} kuis selesai · {pct}%</p>
-      </div>
-      <span className="chev">›</span>
-    </button>
-  );
-};
-
-const Leaderboard: FC<{ full?: boolean }> = ({ full }) => {
-  const { name } = useContext(SettingsContext);
-  return (
-  <ol className="board">
-    {PLAYERS.slice(0, full ? 5 : 4).map((p, i) => (
-      <li key={p.name} className={p.me ? "me" : ""}>
-        <span className={`rank r${i + 1}`}>{i < 3 ? ["🥇", "🥈", "🥉"][i] : i + 1}</span>
-        <span className="avatar">{p.avatar}</span>
-        <span className="pname">{p.me ? name : p.name}</span>
-        <span className="ppts">{p.points.toLocaleString("id-ID")} XP</span>
-      </li>
-    ))}
-  </ol>
-  );
-};
-
 /* ===================== KUIS GAME EDUKASI ===================== */
-const Kuis: FC<{ initialTopic: string | null }> = ({ initialTopic }) => {
+const Kuis: FC<{
+  initialTopic: string | null;
+  progress: QuizProgress;
+  onQuizComplete: (topicId: string, score: number, correct: number) => void;
+}> = ({ initialTopic, progress, onQuizComplete }) => {
   const { timePerQuestion: TIME_PER_QUESTION } = useContext(SettingsContext);
   const [topicId, setTopicId] = useState<string | null>(initialTopic);
   const [idx, setIdx] = useState(0);
@@ -156,6 +105,7 @@ const Kuis: FC<{ initialTopic: string | null }> = ({ initialTopic }) => {
   const [correct, setCorrect] = useState(0);
   const [left, setLeft] = useState(TIME_PER_QUESTION);
   const [done, setDone] = useState(false);
+  const [newBadge, setNewBadge] = useState(false);
 
   const questions = topicId ? QUIZ[topicId] : [];
   const topic = TOPICS.find((t) => t.id === topicId);
@@ -168,7 +118,12 @@ const Kuis: FC<{ initialTopic: string | null }> = ({ initialTopic }) => {
     return () => window.clearTimeout(t);
   }, [topicId, done, answered, left]);
 
+  useEffect(() => {
+    if (topicId && !done && left === 0 && picked === null) sfx.wrong();
+  }, [topicId, done, left, picked]);
+
   const start = (id: string) => {
+    sfx.quizStart();
     setTopicId(id);
     setIdx(0);
     setPicked(null);
@@ -176,6 +131,7 @@ const Kuis: FC<{ initialTopic: string | null }> = ({ initialTopic }) => {
     setCorrect(0);
     setLeft(TIME_PER_QUESTION);
     setDone(false);
+    setNewBadge(false);
   };
 
   const backToMenu = () => {
@@ -197,6 +153,11 @@ const Kuis: FC<{ initialTopic: string | null }> = ({ initialTopic }) => {
 
   const next = () => {
     if (idx + 1 >= questions.length) {
+      sfx.quizComplete();
+      if (topicId) {
+        setNewBadge(!progress.completedTopics.includes(topicId));
+        onQuizComplete(topicId, score, correct);
+      }
       setDone(true);
     } else {
       setIdx((n) => n + 1);
@@ -209,15 +170,19 @@ const Kuis: FC<{ initialTopic: string | null }> = ({ initialTopic }) => {
   if (!topicId || !topic) {
     return (
       <>
-        <h1 className="page-title">🎮 Kuis Game Edukasi</h1>
-        <p className="muted">Pilih topik, jawab secepat mungkin, dan kumpulkan XP serta bintang!</p>
+        <div className="quiz-intro">
+          <span className="quiz-intro-icon" aria-hidden="true">✦</span>
+          <div><p className="quiz-eyebrow">BELAJAR SAMBIL BERMAIN</p><h1 className="page-title">Yuk, pilih kuis!</h1>
+            <p className="muted">Pilih permainan yang kamu suka, kumpulkan poin, dan buka lencana belajar.</p></div>
+        </div>
         <div className="quiz-grid">
           {TOPICS.map((t) => (
             <button key={t.id} className="quiz-card" style={{ ["--c" as string]: t.color }} onClick={() => start(t.id)}>
+              <span className="quiz-card-number">0{TOPICS.indexOf(t) + 1}</span>
               <span className="quiz-emoji">{t.emoji}</span>
               <h3>{t.title}</h3>
-              <p>{QUIZ[t.id].length} soal · {TIME_PER_QUESTION} detik/soal</p>
-              <span className="play-pill">Main ▶</span>
+              <p>{progress.completedTopics.includes(t.id) ? `🏅 Lencana terbuka · Rekor ${progress.bestScores[t.id] ?? 0} poin` : `${QUIZ[t.id].length} soal singkat · ${TIME_PER_QUESTION} detik/soal`}</p>
+              <span className="play-pill">Main sekarang <span aria-hidden="true">→</span></span>
             </button>
           ))}
         </div>
@@ -240,9 +205,10 @@ const Kuis: FC<{ initialTopic: string | null }> = ({ initialTopic }) => {
             <span key={n} className={n <= stars ? "star on" : "star"} style={{ animationDelay: `${n * 0.15}s` }}>★</span>
           ))}
         </div>
+        {newBadge && <div className="badge-earned-banner"><span>{topic.emoji}</span><div><b>Lencana baru terbuka!</b><small>{topic.title}</small></div></div>}
         <div className="result-stats">
           <div><b>{correct}/{questions.length}</b><small>Benar</small></div>
-          <div><b>+{score}</b><small>XP didapat</small></div>
+          <div><b>+{score}</b><small>Poin Kuis</small></div>
         </div>
         <div className="result-actions">
           <button className="cta" onClick={() => start(topic.id)}>🔄 Main Lagi</button>
@@ -257,7 +223,7 @@ const Kuis: FC<{ initialTopic: string | null }> = ({ initialTopic }) => {
   const timeUp = picked === null && left <= 0;
 
   return (
-    <div className="quiz">
+    <div className="quiz playing">
       <div className="quiz-top">
         <button className="back" onClick={backToMenu}>← Keluar</button>
         <span className="quiz-title">{topic.emoji} {topic.title}</span>
@@ -270,11 +236,12 @@ const Kuis: FC<{ initialTopic: string | null }> = ({ initialTopic }) => {
 
       <div className="card qcard">
         <div className="qmeta">
-          <span>Soal {idx + 1}/{questions.length}</span>
+          <span>Soal {idx + 1} dari {questions.length}</span>
           <span className={left <= 5 ? "timer hot" : "timer"}>⏱ {Math.max(left, 0)}s</span>
         </div>
         <div className="time-bar"><div style={{ width: `${(Math.max(left, 0) / TIME_PER_QUESTION) * 100}%` }} /></div>
 
+        {q.visual && <div className={`challenge-visual ${topicId === "warna" ? "color-visual" : ""}`} aria-label={`Petunjuk: ${q.visual}`}>{q.visual}</div>}
         <h2 className="question">{q.q}</h2>
 
         <div className="options">
@@ -286,8 +253,8 @@ const Kuis: FC<{ initialTopic: string | null }> = ({ initialTopic }) => {
               else state = "dim";
             }
             return (
-              <button key={i} className={`option ${state}`} onClick={() => pick(i)} disabled={answered}>
-                <span className="letter">{String.fromCharCode(65 + i)}</span>
+              <button key={i} className={`option ${state} ${topicId === "warna" ? "color-option" : ""} ${topicId === "cocok" ? "shape-option" : ""}`} onClick={() => pick(i)} disabled={answered}>
+                {topicId === "warna" ? <span className="color-swatch" style={{ backgroundColor: COLOR_SWATCH[opt] ?? "#cbd5e1" }} /> : <span className="letter">{String.fromCharCode(65 + i)}</span>}
                 <span className="otext">{opt}</span>
                 {state === "right" && <span className="mark">✓</span>}
                 {state === "wrong" && <span className="mark">✗</span>}
@@ -312,43 +279,73 @@ const Kuis: FC<{ initialTopic: string | null }> = ({ initialTopic }) => {
 const Beranda: FC<{
   onPlay: () => void;
   onNavigate: (tab: Tab) => void;
+  progress: QuizProgress;
   onBackToMenu?: () => void;
-}> = ({ onPlay, onNavigate, onBackToMenu }) => (
-  <section className="home-image-stage" aria-label="Menu utama Dolan PTI">
+}> = ({ onPlay, onNavigate, progress, onBackToMenu }) => {
+  const { name } = useContext(SettingsContext);
+  const level = Math.floor(progress.points / 500) + 1;
+  const levelProgress = (progress.points % 500) / 5;
+  return <section className="home-image-stage" aria-label="Menu utama Dolan PTI">
     <picture className="home-picture">
       <source media="(orientation: portrait)" srcSet={halamann3Mobile} />
       <img src={halamann3} alt="Beranda Dolan PTI" className="home-image" />
     </picture>
+    <button className="home-player-progress" onClick={() => onNavigate("profil")} aria-label={`Profil ${name}, level ${level}`}>
+      <span className="home-player-avatar">{name.trim().charAt(0).toUpperCase() || "S"}</span>
+      <span className="home-player-copy"><b>{name}</b><span className="home-level-track"><i style={{ width: `${levelProgress}%` }} /></span><small>Level {level} · {progress.completedQuizzes} kuis</small></span>
+    </button>
+    <div className="home-reward-progress" aria-label={`${progress.points} poin kuis, ${progress.completedTopics.length} dari 6 lencana`}>
+      <div><span>🧠</span><b>{progress.points.toLocaleString("id-ID")}</b><small>Poin Kuis</small></div>
+      <div><span>🏅</span><b>{progress.completedTopics.length}/6</b><small>Lencana</small></div>
+    </div>
     <button className="home-hotspot start" aria-label="Mulai kuis" onClick={onPlay} />
-    <button className="home-hotspot avatar" aria-label="Buka Profil" onClick={() => onNavigate("profil")} />
-    <button className="home-hotspot stars" aria-label="Lihat Peringkat" onClick={() => onNavigate("peringkat")} />
-    <button className="home-hotspot gems" aria-label="Lihat Peringkat" onClick={() => onNavigate("peringkat")} />
     {onBackToMenu && <button className="home-hotspot settings" aria-label="Pengaturan" onClick={onBackToMenu} />}
     <button className="home-hotspot home-nav" aria-label="Beranda" onClick={() => onNavigate("beranda")} />
     <button className="home-hotspot quiz-nav" aria-label="Kuis" onClick={() => onNavigate("kuis")} />
     <button className="home-hotspot rank-nav" aria-label="Peringkat" onClick={() => onNavigate("peringkat")} />
     <button className="home-hotspot profile-nav" aria-label="Profil" onClick={() => onNavigate("profil")} />
-  </section>
-);
-const Peringkat: FC = () => (
+  </section>;
+};
+const Peringkat: FC<{ progress: QuizProgress }> = ({ progress }) => (
   <>
-    <h1 className="page-title">🏆 Papan Peringkat</h1>
-    <div className="card"><Leaderboard full /></div>
+    <h1 className="page-title">🏆 Rekor Kuis</h1>
+    <div className="card quiz-records">
+      <p className="quiz-records-intro">Rekor terbaikmu di setiap permainan</p>
+      {TOPICS.toSorted((a, b) => (progress.bestScores[b.id] ?? 0) - (progress.bestScores[a.id] ?? 0)).map((topic, i) => {
+        const best = progress.bestScores[topic.id] ?? 0;
+        const unlocked = progress.completedTopics.includes(topic.id);
+        return <div key={topic.id} className="quiz-record-row">
+          <span className="record-rank">{best ? ["🥇", "🥈", "🥉"][i] ?? `${i + 1}` : "—"}</span>
+          <span className="record-icon" style={{ ["--c" as string]: topic.color }}>{topic.emoji}</span>
+          <span className="record-name"><b>{topic.title}</b><small>{unlocked ? "Lencana terbuka" : "Belum dimainkan"}</small></span>
+          <b className="record-score">{best ? `${best} poin` : "—"}</b>
+        </div>;
+      })}
+      <div className="quiz-total-progress">🧠 {progress.points.toLocaleString("id-ID")} Poin Kuis <span>·</span> ✅ {progress.correctAnswers} jawaban benar</div>
+    </div>
   </>
 );
 
-const Profil: FC = () => {
+const Profil: FC<{ progress: QuizProgress }> = ({ progress }) => {
   const { name } = useContext(SettingsContext);
+  const level = Math.floor(progress.points / 500) + 1;
   return (
   <>
     <h1 className="page-title">🙂 Profil</h1>
     <div className="card profile">
       <div className="big-avatar">🦉</div>
       <h2>{name}</h2>
-      <p className="sub">Level {USER.level} · {USER.points.toLocaleString("id-ID")} XP</p>
-      <h3>Lencana</h3>
+      <p className="sub">Level {level} · {progress.points.toLocaleString("id-ID")} Poin Kuis</p>
+      <div className="profile-quiz-stats">
+        <div><b>{progress.completedQuizzes}</b><small>Kuis selesai</small></div>
+        <div><b>{progress.correctAnswers}</b><small>Jawaban benar</small></div>
+      </div>
+      <h3>Lencana Kuis ({progress.completedTopics.length}/{TOPICS.length})</h3>
       <div className="badges">
-        {BADGES.map((b, i) => <span key={i} className="badge">{b}</span>)}
+        {TOPICS.map((topic) => {
+          const unlocked = progress.completedTopics.includes(topic.id);
+          return <div key={topic.id} className={`badge ${unlocked ? "unlocked" : "locked"}`} title={unlocked ? `${topic.title} terbuka` : `${topic.title} belum terbuka`}><span>{unlocked ? topic.emoji : "🔒"}</span><small>{topic.title}</small></div>;
+        })}
       </div>
     </div>
   </>
@@ -366,6 +363,7 @@ const Dashboard: FC<DashboardProps> = ({ initialTab = "beranda", onBackToMenu })
   const [tab, setTab] = useState<Tab>(initialTab);
   const [quizTopic, setQuizTopic] = useState<string | null>(null);
   const [quizKey, setQuizKey] = useState(0);
+  const [progress, setProgress] = useState<QuizProgress>(loadQuizProgress);
 
   // buka tab kuis; kalau ada id topik, langsung mulai main
   const playQuiz = (id?: string) => {
@@ -375,6 +373,9 @@ const Dashboard: FC<DashboardProps> = ({ initialTab = "beranda", onBackToMenu })
   };
 
   const go = (t: Tab) => (t === "kuis" ? playQuiz() : setTab(t));
+  const onQuizComplete = (topicId: string, score: number, correct: number) => {
+    setProgress(recordQuizResult(topicId, score, correct));
+  };
 
   return (
     <div className={`app ${tab === "beranda" ? "home-mode" : ""}`}>
@@ -390,19 +391,19 @@ const Dashboard: FC<DashboardProps> = ({ initialTab = "beranda", onBackToMenu })
         {onBackToMenu && (
           <button className="menu-back" onClick={onBackToMenu}>🏠 Menu Utama</button>
         )}
-        <div className="side-card">💡 <b>Tips</b><p>Jawab cepat untuk mendapat poin lebih banyak di setiap soal!</p></div>
+        <div className="side-card">💡 <b>Tips</b><p>Selesaikan setiap jenis kuis untuk membuka lencana koleksi.</p></div>
       </aside>
 
       <header className="topbar">
         <div className="brand"><span className="logo">D</span><b>DOLAN PTI</b></div>
-        <div className="chips">{onBackToMenu && <button className="chip" onClick={onBackToMenu} aria-label="Menu Utama">🏠</button>}<span className="chip">🔥 {USER.streak}</span><span className="chip">⭐ {USER.points.toLocaleString("id-ID")}</span></div>
+        <div className="chips">{onBackToMenu && <button className="chip" onClick={onBackToMenu} aria-label="Menu Utama">🏠</button>}<span className="chip">🧠 {progress.points.toLocaleString("id-ID")}</span><span className="chip">🏅 {progress.completedTopics.length}/6</span></div>
       </header>
 
-      <main className={`main ${tab === "beranda" ? "home-main" : ""}`}>
-        {tab === "beranda" && <Beranda onPlay={() => playQuiz()} onNavigate={go} onBackToMenu={onBackToMenu} />}
-        {tab === "kuis" && <Kuis key={quizKey} initialTopic={quizTopic} />}
-        {tab === "peringkat" && <Peringkat />}
-        {tab === "profil" && <Profil />}
+      <main className={`main ${tab === "beranda" ? "home-main" : ""} ${tab === "kuis" ? "quiz-main" : ""}`}>
+        {tab === "beranda" && <Beranda onPlay={() => playQuiz()} onNavigate={go} progress={progress} onBackToMenu={onBackToMenu} />}
+        {tab === "kuis" && <Kuis key={quizKey} initialTopic={quizTopic} progress={progress} onQuizComplete={onQuizComplete} />}
+        {tab === "peringkat" && <Peringkat progress={progress} />}
+        {tab === "profil" && <Profil progress={progress} />}
       </main>
 
       <nav className="bottomnav">
