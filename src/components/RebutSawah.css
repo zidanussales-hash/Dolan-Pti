@@ -1,0 +1,401 @@
+@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap');
+
+.rs {
+  --bg: #0b1f2e;
+  --bg-soft: #12304a;
+  --card: #163a56;
+  --line: rgba(255, 255, 255, 0.08);
+  --text: #f4f8fb;
+  --muted: #9fb8cb;
+  --amber: #ffb84d;
+  --amber-soft: #ffd88f;
+  --wood: #7a5230;
+  --wood-dark: #5e3d22;
+  --field: #2f6f5e;
+  --field-light: #3b866f;
+
+  font-family: 'Nunito', system-ui, sans-serif;
+  color: var(--text);
+  background:
+    radial-gradient(900px 400px at 85% -10%, rgba(255, 184, 77, 0.14), transparent 60%),
+    var(--bg);
+  min-height: 100vh;
+  padding: 28px clamp(16px, 4vw, 48px) 40px;
+}
+
+.rs *,
+.rs *::before,
+.rs *::after {
+  box-sizing: border-box;
+}
+
+/* ---------- Header ---------- */
+.rs__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 26px;
+}
+
+.rs__brand {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rs__title {
+  margin: 0;
+  font-size: clamp(26px, 3vw, 34px);
+  font-weight: 900;
+  letter-spacing: -0.5px;
+}
+
+.rs__title span {
+  color: var(--amber);
+}
+
+.rs__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rs__chip {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--bg-soft);
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+
+.rs__chip--accent {
+  background: rgba(255, 184, 77, 0.16);
+  border-color: rgba(255, 184, 77, 0.4);
+  color: var(--amber-soft);
+}
+
+.rs__status {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.rs__season {
+  text-align: right;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.rs__season b {
+  display: block;
+  font-size: 20px;
+  color: var(--text);
+}
+
+.rs__room {
+  background: var(--card);
+  border: 1px dashed rgba(255, 184, 77, 0.5);
+  border-radius: 14px;
+  padding: 8px 16px;
+  text-align: center;
+}
+
+.rs__room small {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--muted);
+}
+
+.rs__room b {
+  font-size: 24px;
+  font-weight: 900;
+  color: var(--amber);
+  letter-spacing: 2px;
+}
+
+/* ---------- Layout ---------- */
+.rs__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 520px) minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+}
+
+/* ---------- Sawah ---------- */
+.rs__field {
+  background: linear-gradient(145deg, var(--wood), var(--wood-dark));
+  padding: 14px;
+  border-radius: 26px;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 10px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45), inset 0 2px 0 rgba(255, 255, 255, 0.12);
+}
+
+.rs__cell {
+  appearance: none;
+  border: 0;
+  font: inherit;
+  color: inherit;
+  aspect-ratio: 1 / 1;
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  position: relative;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.rs__pts {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(8, 20, 30, 0.55);
+}
+
+/* Petak kosong */
+.rs__cell--empty {
+  background: linear-gradient(160deg, var(--field-light), var(--field));
+  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.18);
+}
+
+/* Petak bertunas */
+.rs__cell--sprout {
+  background: linear-gradient(160deg, var(--field-light), var(--field));
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.55);
+  cursor: pointer;
+  animation: rs-pulse 2.2s ease-in-out infinite;
+}
+
+.rs__cell--sprout:hover {
+  transform: translateY(-3px) scale(1.04);
+}
+
+.rs__cell--selected {
+  animation: none;
+  transform: translateY(-3px) scale(1.06);
+  box-shadow: 0 0 0 4px var(--amber), 0 10px 20px rgba(0, 0, 0, 0.35);
+}
+
+.rs__cell--sprout svg {
+  width: 22px;
+  height: 22px;
+}
+
+/* Petak milik tim */
+.rs__cell--owned {
+  background: linear-gradient(160deg, color-mix(in srgb, var(--team) 55%, #1d4d2f), #1d4d2f);
+  box-shadow: inset 0 0 0 3px var(--team), 0 0 14px color-mix(in srgb, var(--team) 40%, transparent);
+}
+
+.rs__badge {
+  width: 34px;
+  height: 34px;
+  border-radius: 12px;
+  background: var(--team);
+  color: #0b1f2e;
+  display: grid;
+  place-items: center;
+  font-weight: 900;
+  font-size: 15px;
+  transform: rotate(-6deg);
+}
+
+/* Lumbung */
+.rs__cell--barn {
+  background: linear-gradient(160deg, #ffd166, #e89a1c);
+  color: #3a2504;
+  cursor: pointer;
+  box-shadow: 0 0 22px rgba(255, 184, 77, 0.5);
+}
+
+.rs__cell--barn:hover {
+  transform: translateY(-3px) scale(1.04);
+}
+
+.rs__cell--barn svg {
+  width: 30px;
+  height: 30px;
+}
+
+.rs__cell--barn .rs__pts {
+  background: rgba(255, 255, 255, 0.55);
+  color: #3a2504;
+  font-size: 10px;
+}
+
+@keyframes rs-pulse {
+  0%, 100% { box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.55); }
+  50%      { box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.9), 0 0 14px rgba(255, 255, 255, 0.25); }
+}
+
+/* ---------- Panel kanan ---------- */
+.rs__side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.rs__turn {
+  background: linear-gradient(120deg, var(--team), color-mix(in srgb, var(--team) 60%, #ffffff));
+  color: #0b1f2e;
+  border-radius: 20px;
+  padding: 18px 22px;
+}
+
+.rs__turn small {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  opacity: 0.75;
+}
+
+.rs__turn h2 {
+  margin: 2px 0 4px;
+  font-size: 28px;
+  font-weight: 900;
+}
+
+.rs__turn p {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+.rs__hint {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 14px 18px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.rs__hint b {
+  color: var(--amber-soft);
+}
+
+.rs__action {
+  appearance: none;
+  border: 0;
+  font: inherit;
+  font-weight: 800;
+  font-size: 15px;
+  padding: 14px 20px;
+  border-radius: 16px;
+  background: var(--amber);
+  color: #3a2504;
+  cursor: pointer;
+  transition: transform 0.15s ease, opacity 0.15s ease;
+}
+
+.rs__action:hover:not(:disabled) {
+  transform: translateY(-2px);
+}
+
+.rs__action:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* ---------- Papan skor ---------- */
+.rs__score {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 18px 20px;
+}
+
+.rs__score h3 {
+  margin: 0 0 12px;
+  font-size: 13px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--muted);
+}
+
+.rs__row {
+  display: grid;
+  grid-template-columns: 22px 30px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+}
+
+.rs__row + .rs__row {
+  border-top: 1px solid var(--line);
+}
+
+.rs__rank {
+  font-weight: 900;
+  color: var(--muted);
+  text-align: center;
+}
+
+.rs__row .rs__badge {
+  width: 28px;
+  height: 28px;
+  font-size: 12px;
+  border-radius: 10px;
+}
+
+.rs__who {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.rs__who span {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.rs__who small {
+  font-weight: 600;
+  color: var(--muted);
+  font-size: 11px;
+  margin-left: 6px;
+}
+
+.rs__bar {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.rs__bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--team);
+  transition: width 0.4s ease;
+}
+
+.rs__total {
+  font-size: 20px;
+  font-weight: 900;
+  color: var(--amber);
+}
+
+/* ---------- Responsif ---------- */
+@media (max-width: 900px) {
+  .rs__layout {
+    grid-template-columns: 1fr;
+  }
+}

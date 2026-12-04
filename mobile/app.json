@@ -1,0 +1,38 @@
+{
+  "expo": {
+    "name": "Dolan PTI",
+    "slug": "dolan-pti-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "dolanpti",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#1D4ED8"
+    },
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.dolanpti.mobile",
+      "adaptiveIcon": {
+        "backgroundColor": "#1D4ED8",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Dolan PTI memerlukan akses foto agar kamu bisa mengatur foto profil.",
+          "microphonePermission": false
+        }
+      ]
+    ]
+  }
+}
