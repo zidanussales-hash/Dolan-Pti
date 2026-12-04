@@ -4,6 +4,17 @@ export interface QuizProgress {
   correctAnswers: number;
   completedTopics: string[];
   bestScores: Record<string, number>;
+  runs: QuizRun[];
+}
+
+export interface QuizRun {
+  id: string;
+  playerName: string;
+  topicId: string;
+  points: number;
+  correct: number;
+  total: number;
+  completedAt: number;
 }
 
 const KEY = "dolan-pti-quiz-progress";
@@ -14,6 +25,7 @@ const EMPTY_PROGRESS: QuizProgress = {
   correctAnswers: 0,
   completedTopics: [],
   bestScores: {},
+  runs: [],
 };
 
 export function loadQuizProgress(): QuizProgress {
@@ -30,14 +42,22 @@ export function loadQuizProgress(): QuizProgress {
         ? saved.completedTopics.filter((topic): topic is string => typeof topic === "string")
         : [],
       bestScores: saved.bestScores && typeof saved.bestScores === "object" ? saved.bestScores : {},
+      runs: Array.isArray(saved.runs)
+        ? saved.runs.filter((run): run is QuizRun =>
+            !!run && typeof run.id === "string" && typeof run.playerName === "string" &&
+            typeof run.topicId === "string" && Number.isFinite(run.points) &&
+            Number.isFinite(run.correct) && Number.isFinite(run.total) && Number.isFinite(run.completedAt),
+          ).slice(0, 50)
+        : [],
     };
   } catch {
     return EMPTY_PROGRESS;
   }
 }
 
-export function recordQuizResult(topicId: string, score: number, correct: number): QuizProgress {
+export function recordQuizResult(topicId: string, score: number, correct: number, total: number, playerName: string): QuizProgress {
   const current = loadQuizProgress();
+  const completedAt = Date.now();
   const next: QuizProgress = {
     points: current.points + score,
     completedQuizzes: current.completedQuizzes + 1,
@@ -49,6 +69,15 @@ export function recordQuizResult(topicId: string, score: number, correct: number
       ...current.bestScores,
       [topicId]: Math.max(current.bestScores[topicId] ?? 0, score),
     },
+    runs: [{
+      id: `${completedAt}-${Math.random().toString(36).slice(2, 8)}`,
+      playerName: playerName.trim().slice(0, 24) || "Pemain",
+      topicId,
+      points: score,
+      correct,
+      total,
+      completedAt,
+    }, ...current.runs].slice(0, 50),
   };
 
   try {
@@ -57,5 +86,16 @@ export function recordQuizResult(topicId: string, score: number, correct: number
     /* progres tetap tersedia sampai halaman dimuat ulang jika penyimpanan tidak tersedia */
   }
 
+  return next;
+}
+
+export function removeQuizRun(id: string): QuizProgress {
+  const current = loadQuizProgress();
+  const next = { ...current, runs: current.runs.filter((run) => run.id !== id) };
+  try {
+    localStorage.setItem(KEY, JSON.stringify(next));
+  } catch {
+    /* progres tetap tersedia sampai halaman dimuat ulang jika penyimpanan tidak tersedia */
+  }
   return next;
 }

@@ -1,7 +1,7 @@
 import { useContext, useEffect, useRef, useState, type ChangeEvent, type FC } from "react";
 import { SettingsContext } from "../settings";
 import { sfx } from "../sound";
-import { loadQuizProgress, recordQuizResult, type QuizProgress } from "../quizProgress";
+import { loadQuizProgress, recordQuizResult, removeQuizRun, type QuizProgress } from "../quizProgress";
 import "./Dashboard.css";
 import halamann3 from "../assets/halamann3.png";
 import halamann3Mobile from "../assets/halamann3-mobile.png";
@@ -95,10 +95,12 @@ const NAV: { id: Tab; label: string; icon: string }[] = [
 const Kuis: FC<{
   initialTopic: string | null;
   progress: QuizProgress;
-  onQuizComplete: (topicId: string, score: number, correct: number) => void;
+  onQuizComplete: (topicId: string, score: number, correct: number, total: number, playerName: string) => void;
 }> = ({ initialTopic, progress, onQuizComplete }) => {
-  const { timePerQuestion: TIME_PER_QUESTION } = useContext(SettingsContext);
-  const [topicId, setTopicId] = useState<string | null>(initialTopic);
+  const { name: defaultPlayerName, timePerQuestion: TIME_PER_QUESTION } = useContext(SettingsContext);
+  const [topicId, setTopicId] = useState<string | null>(null);
+  const [playerName, setPlayerName] = useState(defaultPlayerName);
+  const [nameError, setNameError] = useState("");
   const [idx, setIdx] = useState(0);
   const [picked, setPicked] = useState<number | null>(null);
   const [score, setScore] = useState(0);
@@ -109,6 +111,7 @@ const Kuis: FC<{
 
   const questions = topicId ? QUIZ[topicId] : [];
   const topic = TOPICS.find((t) => t.id === topicId);
+  const initialTopicData = TOPICS.find((t) => t.id === initialTopic);
   const answered = picked !== null || left <= 0;
 
   // hitung mundur waktu menjawab
@@ -123,6 +126,13 @@ const Kuis: FC<{
   }, [topicId, done, left, picked]);
 
   const start = (id: string) => {
+    const trimmedName = playerName.trim();
+    if (!trimmedName) {
+      setNameError("Isi nama pemain sebelum memulai kuis.");
+      return;
+    }
+    setPlayerName(trimmedName.slice(0, 24));
+    setNameError("");
     sfx.quizStart();
     setTopicId(id);
     setIdx(0);
@@ -156,7 +166,7 @@ const Kuis: FC<{
       sfx.quizComplete();
       if (topicId) {
         setNewBadge(!progress.completedTopics.includes(topicId));
-        onQuizComplete(topicId, score, correct);
+        onQuizComplete(topicId, score, correct, questions.length, playerName.trim().slice(0, 24));
       }
       setDone(true);
     } else {
@@ -175,17 +185,26 @@ const Kuis: FC<{
           <div><p className="quiz-eyebrow">BELAJAR SAMBIL BERMAIN</p><h1 className="page-title">Yuk, pilih kuis!</h1>
             <p className="muted">Pilih permainan yang kamu suka, kumpulkan poin, dan buka lencana belajar.</p></div>
         </div>
-        <div className="quiz-grid">
-          {TOPICS.map((t) => (
-            <button key={t.id} className="quiz-card" style={{ ["--c" as string]: t.color }} onClick={() => start(t.id)}>
-              <span className="quiz-card-number">0{TOPICS.indexOf(t) + 1}</span>
-              <span className="quiz-emoji">{t.emoji}</span>
-              <h3>{t.title}</h3>
-              <p>{progress.completedTopics.includes(t.id) ? `🏅 Lencana terbuka · Rekor ${progress.bestScores[t.id] ?? 0} poin` : `${QUIZ[t.id].length} soal singkat · ${TIME_PER_QUESTION} detik/soal`}</p>
-              <span className="play-pill">Main sekarang <span aria-hidden="true">→</span></span>
-            </button>
-          ))}
-        </div>
+        <label className="quiz-name-field">
+          <span>Nama pemain untuk peringkat</span>
+          <input value={playerName} maxLength={24} placeholder="Masukkan nama pemain" aria-invalid={!!nameError} onChange={(event) => { setPlayerName(event.target.value); if (event.target.value.trim()) setNameError(""); }} />
+          {nameError && <small role="alert">{nameError}</small>}
+        </label>
+        {initialTopicData ? (
+          <button className="cta" onClick={() => start(initialTopicData.id)}>Mulai {initialTopicData.title} →</button>
+        ) : (
+          <div className="quiz-grid">
+            {TOPICS.map((t) => (
+              <button key={t.id} className="quiz-card" style={{ ["--c" as string]: t.color }} onClick={() => start(t.id)}>
+                <span className="quiz-card-number">0{TOPICS.indexOf(t) + 1}</span>
+                <span className="quiz-emoji">{t.emoji}</span>
+                <h3>{t.title}</h3>
+                <p>{progress.completedTopics.includes(t.id) ? `🏅 Lencana terbuka · Rekor ${progress.bestScores[t.id] ?? 0} poin` : `${QUIZ[t.id].length} soal singkat · ${TIME_PER_QUESTION} detik/soal`}</p>
+                <span className="play-pill">Main sekarang <span aria-hidden="true">→</span></span>
+              </button>
+            ))}
+          </div>
+        )}
       </>
     );
   }
@@ -210,6 +229,7 @@ const Kuis: FC<{
           <div><b>{correct}/{questions.length}</b><small>Benar</small></div>
           <div><b>+{score}</b><small>Poin Kuis</small></div>
         </div>
+        <p className="result-player-name">Hasil ini dicatat atas nama <b>{playerName}</b> di peringkat.</p>
         <div className="result-actions">
           <button className="cta" onClick={() => start(topic.id)}>🔄 Main Lagi</button>
           <button className="cta ghost" onClick={backToMenu}>Pilih Topik</button>
@@ -306,25 +326,45 @@ const Beranda: FC<{
     <button className="home-hotspot profile-nav" aria-label="Profil" onClick={() => onNavigate("profil")} />
   </section>;
 };
-const Peringkat: FC<{ progress: QuizProgress }> = ({ progress }) => (
-  <>
-    <h1 className="page-title">🏆 Rekor Kuis</h1>
-    <div className="card quiz-records">
-      <p className="quiz-records-intro">Rekor terbaikmu di setiap permainan</p>
-      {TOPICS.toSorted((a, b) => (progress.bestScores[b.id] ?? 0) - (progress.bestScores[a.id] ?? 0)).map((topic, i) => {
-        const best = progress.bestScores[topic.id] ?? 0;
-        const unlocked = progress.completedTopics.includes(topic.id);
-        return <div key={topic.id} className="quiz-record-row">
-          <span className="record-rank">{best ? ["🥇", "🥈", "🥉"][i] ?? `${i + 1}` : "—"}</span>
-          <span className="record-icon" style={{ ["--c" as string]: topic.color }}>{topic.emoji}</span>
-          <span className="record-name"><b>{topic.title}</b><small>{unlocked ? "Lencana terbuka" : "Belum dimainkan"}</small></span>
-          <b className="record-score">{best ? `${best} poin` : "—"}</b>
-        </div>;
-      })}
-      <div className="quiz-total-progress">🧠 {progress.points.toLocaleString("id-ID")} Poin Kuis <span>·</span> ✅ {progress.correctAnswers} jawaban benar</div>
-    </div>
-  </>
-);
+const Peringkat: FC<{ progress: QuizProgress; onDeleteRun: (id: string) => void }> = ({ progress, onDeleteRun }) => {
+  const runs = [...progress.runs].sort((a, b) => b.points - a.points || b.correct - a.correct || b.completedAt - a.completedAt);
+  return (
+    <>
+      <h1 className="page-title">🏆 Rekor Kuis</h1>
+      <div className="card quiz-records">
+        <p className="quiz-records-intro">Rekor terbaikmu di setiap permainan</p>
+        {TOPICS.toSorted((a, b) => (progress.bestScores[b.id] ?? 0) - (progress.bestScores[a.id] ?? 0)).map((topic, i) => {
+          const best = progress.bestScores[topic.id] ?? 0;
+          const unlocked = progress.completedTopics.includes(topic.id);
+          return <div key={topic.id} className="quiz-record-row">
+            <span className="record-rank">{best ? ["🥇", "🥈", "🥉"][i] ?? `${i + 1}` : "—"}</span>
+            <span className="record-icon" style={{ ["--c" as string]: topic.color }}>{topic.emoji}</span>
+            <span className="record-name"><b>{topic.title}</b><small>{unlocked ? "Lencana terbuka" : "Belum dimainkan"}</small></span>
+            <b className="record-score">{best ? `${best} poin` : "—"}</b>
+          </div>;
+        })}
+        <div className="quiz-total-progress">🧠 {progress.points.toLocaleString("id-ID")} Poin Kuis <span>·</span> ✅ {progress.correctAnswers} jawaban benar</div>
+      </div>
+      <section className="card rank-history">
+        <h2>Hasil permainan berdasarkan nama</h2>
+        {runs.length === 0 ? <p className="rank-empty">Belum ada hasil. Mainkan kuis untuk mulai mengisi peringkat.</p> : (
+          <ol className="rank-run-list">
+            {runs.map((run, index) => {
+              const topic = TOPICS.find((item) => item.id === run.topicId);
+              const completed = new Date(run.completedAt).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" });
+              return <li key={run.id} className="rank-run-row">
+                <span className="rank-run-place">{index + 1}</span>
+                <span className="rank-run-info"><b>{run.playerName}</b><small>{topic?.title ?? "Kuis"} · {run.correct} dari {run.total} benar · {completed}</small></span>
+                <strong className="rank-run-points">{run.points.toLocaleString("id-ID")} poin</strong>
+                <button type="button" className="rank-run-delete" aria-label={`Hapus hasil kuis ${run.playerName}`} onClick={() => onDeleteRun(run.id)}>Hapus</button>
+              </li>;
+            })}
+          </ol>
+        )}
+      </section>
+    </>
+  );
+};
 
 const Profil: FC<{ progress: QuizProgress }> = ({ progress }) => {
   const { name } = useContext(SettingsContext);
@@ -439,9 +479,10 @@ const Dashboard: FC<DashboardProps> = ({ initialTab = "beranda", onBackToMenu })
   };
 
   const go = (t: Tab) => (t === "kuis" ? playQuiz() : setTab(t));
-  const onQuizComplete = (topicId: string, score: number, correct: number) => {
-    setProgress(recordQuizResult(topicId, score, correct));
+  const onQuizComplete = (topicId: string, score: number, correct: number, total: number, playerName: string) => {
+    setProgress(recordQuizResult(topicId, score, correct, total, playerName));
   };
+  const deleteQuizRun = (id: string) => setProgress(removeQuizRun(id));
 
   return (
     <div className={`app ${tab === "beranda" ? "home-mode" : ""}`}>
@@ -468,7 +509,7 @@ const Dashboard: FC<DashboardProps> = ({ initialTab = "beranda", onBackToMenu })
       <main className={`main ${tab === "beranda" ? "home-main" : ""} ${tab === "kuis" ? "quiz-main" : ""}`}>
         {tab === "beranda" && <Beranda onPlay={() => playQuiz()} onNavigate={go} progress={progress} onBackToMenu={onBackToMenu} />}
         {tab === "kuis" && <Kuis key={quizKey} initialTopic={quizTopic} progress={progress} onQuizComplete={onQuizComplete} />}
-        {tab === "peringkat" && <Peringkat progress={progress} />}
+        {tab === "peringkat" && <Peringkat progress={progress} onDeleteRun={deleteQuizRun} />}
         {tab === "profil" && <Profil progress={progress} />}
       </main>
 
