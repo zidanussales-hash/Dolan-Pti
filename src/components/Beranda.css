@@ -1,0 +1,56 @@
+/* ===== Beranda.css ===== */
+.br {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  overflow: hidden;
+  background: #2f7df0;
+  container-type: size;
+  animation: br-in 0.45s ease;
+}
+@keyframes br-in { from { opacity: 0; } to { opacity: 1; } }
+
+.br-bg {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; filter: blur(2.5rem) saturate(1.1); transform: scale(1.15);
+  user-select: none;
+}
+
+/* bingkai gambar 16:9, selalu di tengah layar.
+   - layar lebar: menutup layar (cover), atas/bawah tidak dipotong lebih dari ~2%
+   - HP tegak: gambar muat selebar layar, sisa ruang atas/bawah diisi latar blur */
+.br-frame {
+  position: absolute; top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(max(100cqw, calc(100cqh * 16 / 9)), calc(104cqh * 16 / 9));
+  aspect-ratio: 16 / 9;
+
+  /* posisi tombol pada gambar (1672x941) */
+  --pl-l: 1.9%;  --pl-t: 3.8%;  --pl-w: 22.7%; --pl-h: 11.7%;
+  --g-l: 94.2%;  --g-t: 3.4%;   --g-w: 4.2%;   --g-h: 7.2%;
+  --m-l: 40.5%;  --m-t: 46%;    --m-w: 32.4%;  --m-h: 15.9%;
+  --k-l: 51.25%; --k-t: 69.2%;  --k-w: 11.1%;  --k-h: 17.4%;
+  --r-l: 63.9%;  --r-t: 69.2%;  --r-w: 11.6%;  --r-h: 17.4%;
+  --f-l: 77.6%;  --f-t: 69.2%;  --f-w: 11.1%;  --f-h: 17.4%;
+}
+.br-img { display: block; width: 100%; height: 100%; object-fit: cover; user-select: none; }
+
+/* area tombol transparan */
+.br-hit {
+  position: absolute;
+  background: transparent;
+  cursor: pointer;
+  transition: transform 0.15s, box-shadow 0.2s, background 0.2s;
+  -webkit-tap-highlight-color: transparent;
+}
+.br-hit:hover { transform: scale(1.06); background: rgba(255, 255, 255, 0.14); box-shadow: 0 0 1.375rem rgba(255, 224, 102, 0.75); }
+.br-hit:active { transform: scale(0.95); }
+.br-hit:focus-visible { outline: 0.25rem solid #fff; outline-offset: 0.125rem; }
+
+.br-player { left: var(--pl-l); top: var(--pl-t); width: var(--pl-w); height: var(--pl-h); border-radius: 6.25rem; }
+.br-gear   { left: var(--g-l);  top: var(--g-t);  width: var(--g-w);  height: var(--g-h);  border-radius: 50%; }
+.br-play   { left: var(--m-l);  top: var(--m-t);  width: var(--m-w);  height: var(--m-h);  border-radius: 6.25rem; animation: br-pulse 1.8s ease-in-out infinite; }
+.br-kuis   { left: var(--k-l);  top: var(--k-t);  width: var(--k-w);  height: var(--k-h);  border-radius: 18%; }
+.br-rank   { left: var(--r-l);  top: var(--r-t);  width: var(--r-w);  height: var(--r-h);  border-radius: 18%; }
+.br-profil { left: var(--f-l);  top: var(--f-t);  width: var(--f-w);  height: var(--f-h);  border-radius: 18%; }
+@keyframes br-pulse { 50% { box-shadow: 0 0 1.75rem 0.375rem rgba(255, 224, 102, 0.7); } }

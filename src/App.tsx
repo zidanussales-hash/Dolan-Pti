@@ -1,17 +1,58 @@
-import { useState, type FC } from "react";
+import { useEffect, useState, type FC } from "react";
 import SplashScreen from "./components/SplashScreen";
+import MainMenu from "./components/MainMenu";
+import Dashboard from "./components/Dashboard";
+import {
+  SettingsContext,
+  loadSettings,
+  saveSettings,
+  type Settings,
+} from "./settings";
+import { setSoundEnabled } from "./sound";
+
+type Screen = "splash" | "menu" | "dashboard";
 
 const App: FC = () => {
-  const [loading, setLoading] = useState<boolean>(true);
+  const [screen, setScreen] = useState<Screen>("splash");
+  const [settings, setSettings] = useState<Settings>(loadSettings);
 
-  if (loading) {
-    return <SplashScreen duration={3000} onFinish={() => setLoading(false)} />;
-  }
+  useEffect(() => {
+    setSoundEnabled(settings.sound);
+  }, [settings.sound]);
+
+  useEffect(() => {
+    document.documentElement.dataset.ui = settings.uiScale;
+  }, [settings.uiScale]);
+
+  const changeSettings = (newSettings: Settings) => {
+    setSettings(newSettings);
+    saveSettings(newSettings);
+  };
+
+  const openDashboard = () => {
+    setScreen("dashboard");
+  };
 
   return (
-    <div style={{ padding: 24, fontFamily: "sans-serif" }}>
-      <h1>Selamat datang di Dolan PTI 🎓</h1>
-    </div>
+    <SettingsContext.Provider value={settings}>
+      {screen === "splash" && (
+        <SplashScreen
+          duration={3000}
+          onFinish={() => setScreen("menu")}
+        />
+      )}
+
+      {screen === "menu" && (
+        <MainMenu
+          settings={settings}
+          onChangeSettings={changeSettings}
+          onPlay={openDashboard}
+          onOpenLeaderboard={openDashboard}
+        />
+      )}
+
+      {screen === "dashboard" && <Dashboard />}
+    </SettingsContext.Provider>
   );
 };
 
