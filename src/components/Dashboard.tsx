@@ -1,12 +1,11 @@
-import { useContext, useEffect, useState, type FC } from "react";
+import { useContext, useEffect, useRef, useState, type ChangeEvent, type FC } from "react";
 import { SettingsContext } from "../settings";
 import { sfx } from "../sound";
 import "./Dashboard.css";
 import halamann3 from "../assets/halamann3.png";
 import halamann3Mobile from "../assets/halamann3-mobile.png";
-import RebutSawahDemo from "./RebutSawahDemo";
 
-type Tab = "beranda" | "kuis" | "arena" | "peringkat" | "profil";
+type Tab = "beranda" | "kuis" | "peringkat" | "profil";
 
 interface Topic {
   id: string;
@@ -95,7 +94,6 @@ const BADGES = ["🏅", "🔥", "⭐", "🧠", "🚀", "🎯", "💡", "🏆"];
 const NAV: { id: Tab; label: string; icon: string }[] = [
   { id: "beranda", label: "Beranda", icon: "🏠" },
   { id: "kuis", label: "Kuis", icon: "🎮" },
-  { id: "arena", label: "Rebut Sawah", icon: "🌾" },
   { id: "peringkat", label: "Peringkat", icon: "🏆" },
   { id: "profil", label: "Profil", icon: "🙂" },
 ];
@@ -309,11 +307,87 @@ const Peringkat: FC = () => (
 
 const Profil: FC = () => {
   const { name } = useContext(SettingsContext);
+  const photoInput = useRef<HTMLInputElement>(null);
+  const [photo, setPhoto] = useState(() => {
+    try {
+      return localStorage.getItem("dolan-pti-profile-photo") ?? "";
+    } catch {
+      return "";
+    }
+  });
+  const [photoMessage, setPhotoMessage] = useState("");
+
+  const openPhotoPicker = () => photoInput.current?.click();
+
+  const handlePhotoChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    if (!file) return;
+
+    const hasSupportedExtension = /\.(jpe?g|png)$/i.test(file.name);
+    const hasSupportedMime = !file.type || file.type === "image/jpeg" || file.type === "image/png";
+    if (!hasSupportedExtension || !hasSupportedMime) {
+      setPhotoMessage("Format tidak didukung. Pilih gambar JPG, JPEG, atau PNG.");
+      input.value = "";
+      return;
+    }
+
+    const image = new Image();
+    const objectUrl = URL.createObjectURL(file);
+    image.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      setPhotoMessage("Gambar gagal dimuat. Coba pilih file JPG, JPEG, atau PNG yang lain.");
+      input.value = "";
+    };
+    image.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      if (image.naturalWidth !== image.naturalHeight) {
+        setPhotoMessage("Foto harus berbentuk persegi (rasio 1:1). Pilih gambar persegi yang lain.");
+        input.value = "";
+        return;
+      }
+
+      try {
+        const canvas = document.createElement("canvas");
+        const size = Math.min(image.naturalWidth, 512);
+        canvas.width = size;
+        canvas.height = size;
+        const context = canvas.getContext("2d");
+        if (!context) throw new Error("Canvas tidak tersedia");
+        context.fillStyle = "#fff";
+        context.fillRect(0, 0, size, size);
+        context.drawImage(image, 0, 0, size, size);
+        const savedPhoto = canvas.toDataURL("image/jpeg", 0.84);
+        localStorage.setItem("dolan-pti-profile-photo", savedPhoto);
+        setPhoto(savedPhoto);
+        setPhotoMessage("Foto profil berhasil diperbarui.");
+      } catch {
+        setPhotoMessage("Foto gagal disimpan. Coba pilih gambar dengan ukuran file lebih kecil.");
+      } finally {
+        input.value = "";
+      }
+    };
+
+    image.src = objectUrl;
+  };
+
   return (
   <>
     <h1 className="page-title">🙂 Profil</h1>
     <div className="card profile">
-      <div className="big-avatar">🦉</div>
+      <input
+        ref={photoInput}
+        className="profile-photo-input"
+        type="file"
+        accept="image/jpeg,image/png,.jpg,.jpeg,.png"
+        onChange={handlePhotoChange}
+        aria-label="Pilih foto profil"
+      />
+      <button type="button" className="big-avatar" onClick={openPhotoPicker} aria-label="Ganti foto profil">
+        {photo ? <img src={photo} alt="Foto profil" /> : "🦉"}
+      </button>
+      <button type="button" className="profile-photo-button" onClick={openPhotoPicker}>Ganti Foto</button>
+      {photoMessage && <p className="profile-photo-message" role="status">{photoMessage}</p>}
       <h2>{name}</h2>
       <p className="sub">Level {USER.level} · {USER.points.toLocaleString("id-ID")} XP</p>
       <h3>Lencana</h3>
@@ -371,7 +445,6 @@ const Dashboard: FC<DashboardProps> = ({ initialTab = "beranda", onBackToMenu })
       <main className={`main ${tab === "beranda" ? "home-main" : ""}`}>
         {tab === "beranda" && <Beranda onPlay={() => playQuiz()} onNavigate={go} onBackToMenu={onBackToMenu} />}
         {tab === "kuis" && <Kuis key={quizKey} initialTopic={quizTopic} />}
-        {tab === "arena" && <RebutSawahDemo />}
         {tab === "peringkat" && <Peringkat />}
         {tab === "profil" && <Profil />}
       </main>
