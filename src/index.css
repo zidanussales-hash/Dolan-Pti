@@ -1,50 +1,6 @@
-:root {
-  --blue-900: #00257d;
-  --blue-700: #1d4ed8;
-  --blue-500: #3b82f6;
-  --blue-100: #dbeafe;
-  --blue-50: #eff6ff;
-  --yellow: #febf19;
-  --yellow-soft: #fff4cc;
-  --ink: #0f1b4d;
-  --muted: #64729c;
-  --card: #ffffff;
-  --bg: #eef3ff;
-  --line: #e1e8fb;
-  --green: #16a34a;
-  --pink: #ec4899;
-  --shadow: 0 10px 30px -12px rgba(29, 78, 216, 0.35);
-  --radius: 22px;
-  --font: "Nunito", "Poppins", system-ui, "Segoe UI", Roboto, sans-serif;
-
-  font-family: var(--font);
-  color: var(--ink);
-  background: var(--bg);
-  -webkit-font-smoothing: antialiased;
-  font-synthesis: none;
-
-  /* ukuran dasar fluid: 16px di HP/laptop, otomatis membesar di layar lebar
-     (monitor besar & smartboard 1080p/4K). Dikali --ui-scale dari Pengaturan. */
-  --base: clamp(16px, min(1.15vw, 2vh), 48px);
-  --ui-scale: 1;
-}
-html { font-size: calc(var(--base) * var(--ui-scale)); -webkit-text-size-adjust: 100%; }
-html[data-ui="besar"] { --ui-scale: 1.25; }
-html[data-ui="jumbo"] { --ui-scale: 1.5; }
-
+:root { font-family: 'Nunito', 'Segoe UI', system-ui, sans-serif; color: #123b83; background: #0879ec; font-synthesis: none; text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; font-optical-sizing: auto; font-weight: 500; }
 * { box-sizing: border-box; }
-body { margin: 0; min-height: 100svh; background: var(--bg); }
-#root { width: 100%; min-height: 100svh; }
-h1, h2, h3, p { margin: 0; }
-button {
-  font: inherit; color: inherit; cursor: pointer; border: 0; background: none;
-  touch-action: manipulation;            /* tanpa jeda & zoom ganda saat disentuh */
-  -webkit-tap-highlight-color: transparent;
-}
-button:focus-visible, input:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
-
-/* aplikasi terasa seperti game: teks tidak terseleksi saat disentuh/di-drag */
-body { overflow-x: hidden; overscroll-behavior: none; -webkit-touch-callout: none; }
-#root { user-select: none; -webkit-user-select: none; }
-input { user-select: text; -webkit-user-select: text; }
-img { -webkit-user-drag: none; }
+html, body, #root { width: 100%; min-width: 320px; min-height: 100%; margin: 0; }
+body { min-height: 100svh; }
+button, input { font: inherit; }
+button { -webkit-tap-highlight-color: transparent; }

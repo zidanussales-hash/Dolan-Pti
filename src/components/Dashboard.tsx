@@ -89,16 +89,6 @@ const PLAYERS: Player[] = [
   { name: "Dimas", points: 2290, avatar: "🐯" },
 ];
 
-const WEEK = [
-  { d: "Sen", v: 40 },
-  { d: "Sel", v: 70 },
-  { d: "Rab", v: 55 },
-  { d: "Kam", v: 90 },
-  { d: "Jum", v: 65 },
-  { d: "Sab", v: 0 },
-  { d: "Min", v: 0 },
-];
-
 const BADGES = ["🏅", "🔥", "⭐", "🧠", "🚀", "🎯", "💡", "🏆"];
 
 const NAV: { id: Tab; label: string; icon: string }[] = [
@@ -107,28 +97,6 @@ const NAV: { id: Tab; label: string; icon: string }[] = [
   { id: "peringkat", label: "Peringkat", icon: "🏆" },
   { id: "profil", label: "Profil", icon: "🙂" },
 ];
-
-const Ring: FC<{ pct: number; color: string; children?: React.ReactNode }> = ({ pct, color, children }) => (
-  <div className="ring" style={{ background: `conic-gradient(${color} ${pct * 3.6}deg, var(--blue-100) 0)` }}>
-    <div className="ring-in">{children}</div>
-  </div>
-);
-
-const TopicCard: FC<{ t: Topic; onPlay: (id: string) => void }> = ({ t, onPlay }) => {
-  const pct = Math.round((t.done / t.lessons) * 100);
-  return (
-    <button className="topic" style={{ ["--c" as string]: t.color }} onClick={() => onPlay(t.id)}>
-      <Ring pct={pct} color={t.color}>
-        <span className="topic-emoji">{t.emoji}</span>
-      </Ring>
-      <div className="topic-body">
-        <h3>{t.title}</h3>
-        <p>{t.done}/{t.lessons} kuis selesai · {pct}%</p>
-      </div>
-      <span className="chev">›</span>
-    </button>
-  );
-};
 
 const Leaderboard: FC<{ full?: boolean }> = ({ full }) => {
   const { name } = useContext(SettingsContext);
