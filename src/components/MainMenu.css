@@ -26,10 +26,12 @@
 .mm-frame {
   position: absolute; top: 50%; left: 50%;
   transform: translate(-50%, -50%);
-  /* cover, tetapi bagian atas/bawah tidak dipotong lebih dari ~2% (layar sangat lebar
-     seperti HP landscape / ultrawide: sisa ruang kiri-kanan diisi latar blur) */
-  width: min(max(100cqw, calc(100cqh * 16 / 9)), calc(104cqh * 16 / 9));
-  aspect-ratio: 16 / 9;
+
+  /* lebar "cover" bawaan: atas/bawah tidak dipotong lebih dari ~2% */
+  --fw: min(max(100cqw, calc(100cqh * 16 / 9)), calc(104cqh * 16 / 9));
+  /* gambar dilebarkan sedikit (maks. 10%) supaya sampai ke ujung kiri & kanan layar */
+  width: min(max(100cqw, var(--fw)), calc(var(--fw) * 1.1));
+  height: calc(var(--fw) * 9 / 16);
 
   /* posisi tombol pada gambar landscape (1672x941) */
   --s-l: 28.8%; --s-t: 74.4%; --s-w: 11.4%; --s-h: 17.5%;
@@ -37,12 +39,15 @@
   --t-l: 59.3%; --t-t: 74.4%; --t-w: 11.4%; --t-h: 17.5%;
 }
 .mm-frame picture { display: block; width: 100%; height: 100%; }
-.mm-img { display: block; width: 100%; height: 100%; object-fit: cover; user-select: none; }
+.mm-img { display: block; width: 100%; height: 100%; object-fit: fill; user-select: none; }
 
 @media (orientation: portrait) {
   .mm-frame {
-    width: min(max(100cqw, calc(100cqh * 9 / 16)), 116cqw);
-    aspect-ratio: 9 / 16;
+    /* lebar bawaan: tidak dipotong lebih dari ~7% di tiap sisi */
+    --fw: min(max(100cqw, calc(100cqh * 9 / 16)), 116cqw);
+    width: var(--fw);
+    /* gambar dipanjangkan sedikit (maks. 12%) supaya sampai ke atas & bawah layar */
+    height: min(max(100cqh, calc(var(--fw) * 16 / 9)), calc(var(--fw) * 16 / 9 * 1.12));
 
     /* posisi tombol pada gambar portrait (901x1600) */
     --s-l: 9%;    --s-t: 78%;   --s-w: 22.6%; --s-h: 10.8%;

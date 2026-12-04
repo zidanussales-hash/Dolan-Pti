@@ -35,6 +35,13 @@ function ready(): boolean {
 
 export const sfx = {
   click: () => ready() && tone(660, 0, 0.08, "triangle"),
+  quizStart: () => {
+    if (!ready()) return;
+    tone(523, 0, 0.13, "sine", 0.12);
+    tone(659, 0.1, 0.13, "triangle", 0.13);
+    tone(784, 0.2, 0.18, "triangle", 0.14);
+    tone(1047, 0.33, 0.24, "sine", 0.12);
+  },
   play: () => {
     if (!ready()) return;
     tone(523, 0, 0.12, "triangle");
@@ -43,12 +50,20 @@ export const sfx = {
   },
   correct: () => {
     if (!ready()) return;
-    tone(660, 0, 0.12, "triangle");
-    tone(880, 0.1, 0.2, "triangle");
+    tone(784, 0, 0.12, "sine", 0.14);
+    tone(988, 0.09, 0.14, "triangle", 0.14);
+    tone(1175, 0.19, 0.22, "sine", 0.12);
   },
   wrong: () => {
     if (!ready()) return;
-    tone(220, 0, 0.25, "sawtooth", 0.1);
-    tone(165, 0.15, 0.3, "sawtooth", 0.1);
+    tone(330, 0, 0.14, "triangle", 0.09);
+    tone(247, 0.12, 0.2, "sine", 0.08);
+  },
+  quizComplete: () => {
+    if (!ready()) return;
+    tone(659, 0, 0.15, "triangle", 0.12);
+    tone(784, 0.12, 0.15, "triangle", 0.13);
+    tone(988, 0.24, 0.15, "triangle", 0.14);
+    tone(1319, 0.36, 0.34, "sine", 0.13);
   },
 };

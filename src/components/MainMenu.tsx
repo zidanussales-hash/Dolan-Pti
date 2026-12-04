@@ -100,7 +100,7 @@ const MainMenu: FC<MainMenuProps> = ({ settings, onChangeSettings, onPlay, onOpe
         {/* area tombol transparan, tepat di atas tombol pada gambar */}
         <button className="mm-hit mm-settings" onClick={() => open("settings")} aria-label="Pengaturan" title="Pengaturan" />
         <button className="mm-hit mm-play" onClick={play} aria-label="Mulai bermain" title="Mulai (Enter)" />
-        <button className="mm-hit mm-team" onClick={() => open("team")} aria-label="Tim dan peringkat" title="Tim & Peringkat" />
+        <button className="mm-hit mm-team" onClick={() => open("team")} aria-label="Tentang dan rekor kuis" title="Tentang & Rekor Kuis" />
       </div>
 
       {modal === "settings" && (
@@ -190,12 +190,12 @@ const MainMenu: FC<MainMenuProps> = ({ settings, onChangeSettings, onPlay, onOpe
         <Dialog title="👥 Tentang Dolan" onClose={close}>
           <p className="mm-about">
             <b>DOLAN</b> = <i>Digital Olah Logika Ajar Nusantara</i>. Platform belajar PTI yang dikemas seperti permainan:
-            jawab kuis, kumpulkan XP, raih lencana, dan naik peringkat bersama teman-temanmu.
+            jawab kuis, kumpulkan Poin Kuis, dan buka lencana untuk setiap permainan yang diselesaikan.
           </p>
           <ul className="mm-list">
-            <li>🧩 6 topik: Logika, Algoritma, Pemrograman, Desain Web, Basis Data, Jaringan</li>
-            <li>⏱ Makin cepat menjawab, makin besar poin</li>
-            <li>🏆 Bersaing di papan peringkat</li>
+            <li>🎮 6 permainan: tebak gambar, huruf, bentuk, warna, cocokkan bentuk, dan benda</li>
+            <li>🧠 Poin bertambah dari jawaban benar di setiap kuis</li>
+            <li>🏅 Selesaikan jenis kuis untuk membuka lencana koleksi</li>
           </ul>
           <div className="mm-row">
             <button
@@ -205,7 +205,7 @@ const MainMenu: FC<MainMenuProps> = ({ settings, onChangeSettings, onPlay, onOpe
                 onOpenLeaderboard();
               }}
             >
-              🏆 Lihat Peringkat
+              🏆 Lihat Rekor Kuis
             </button>
             <button className="mm-btn ghost" onClick={close}>Tutup</button>
           </div>

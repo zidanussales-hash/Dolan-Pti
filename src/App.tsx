@@ -11,9 +11,11 @@ import {
 import { setSoundEnabled } from "./sound";
 
 type Screen = "splash" | "menu" | "dashboard";
+type DashboardTab = "beranda" | "kuis" | "peringkat" | "profil";
 
 const App: FC = () => {
   const [screen, setScreen] = useState<Screen>("splash");
+  const [dashboardTab, setDashboardTab] = useState<DashboardTab>("beranda");
   const [settings, setSettings] = useState<Settings>(loadSettings);
 
   useEffect(() => {
@@ -30,6 +32,12 @@ const App: FC = () => {
   };
 
   const openDashboard = () => {
+    setDashboardTab("beranda");
+    setScreen("dashboard");
+  };
+
+  const openQuizRecords = () => {
+    setDashboardTab("peringkat");
     setScreen("dashboard");
   };
 
@@ -47,11 +55,11 @@ const App: FC = () => {
           settings={settings}
           onChangeSettings={changeSettings}
           onPlay={openDashboard}
-          onOpenLeaderboard={openDashboard}
+          onOpenLeaderboard={openQuizRecords}
         />
       )}
 
-      {screen === "dashboard" && <Dashboard />}
+      {screen === "dashboard" && <Dashboard initialTab={dashboardTab} />}
     </SettingsContext.Provider>
   );
 };
