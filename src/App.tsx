@@ -59,7 +59,7 @@ const App: FC = () => {
         />
       )}
 
-      {screen === "dashboard" && <Dashboard initialTab={dashboardTab} />}
+      {screen === "dashboard" && <Dashboard initialTab={dashboardTab} onUpdateName={(name) => changeSettings({ ...settings, name })} />}
     </SettingsContext.Provider>
   );
 };

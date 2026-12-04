@@ -1,10 +1,20 @@
-import { useContext, useEffect, useRef, useState, type ChangeEvent, type FC } from "react";
+import { useContext, useEffect, useRef, useState, type ChangeEvent, type FC, type FormEvent } from "react";
 import { SettingsContext } from "../settings";
 import { sfx } from "../sound";
 import { loadQuizProgress, recordQuizResult, removeQuizRun, type QuizProgress } from "../quizProgress";
 import "./Dashboard.css";
 import halamann3 from "../assets/halamann3.png";
 import halamann3Mobile from "../assets/halamann3-mobile.png";
+
+const PROFILE_PHOTO_KEY = "dolan-pti-profile-photo";
+
+const loadProfilePhoto = () => {
+  try {
+    return localStorage.getItem(PROFILE_PHOTO_KEY) ?? "";
+  } catch {
+    return "";
+  }
+};
 
 type Tab = "beranda" | "kuis" | "peringkat" | "profil";
 
@@ -300,8 +310,9 @@ const Beranda: FC<{
   onPlay: () => void;
   onNavigate: (tab: Tab) => void;
   progress: QuizProgress;
+  photo: string;
   onBackToMenu?: () => void;
-}> = ({ onPlay, onNavigate, progress, onBackToMenu }) => {
+}> = ({ onPlay, onNavigate, progress, photo, onBackToMenu }) => {
   const { name } = useContext(SettingsContext);
   const level = Math.floor(progress.points / 500) + 1;
   const levelProgress = (progress.points % 500) / 5;
@@ -311,8 +322,8 @@ const Beranda: FC<{
       <img src={halamann3} alt="Beranda Dolan PTI" className="home-image" />
     </picture>
     <button className="home-player-progress" onClick={() => onNavigate("profil")} aria-label={`Profil ${name}, level ${level}`}>
-      <span className="home-player-avatar">{name.trim().charAt(0).toUpperCase() || "S"}</span>
-      <span className="home-player-copy"><b>{name}</b><span className="home-level-track"><i style={{ width: `${levelProgress}%` }} /></span><small>Level {level} · {progress.completedQuizzes} kuis</small></span>
+      <span className="home-player-avatar">{photo ? <img src={photo} alt="" /> : "🦉"}</span>
+      <span className="home-player-copy"><b>Hai, {name}</b><span className="home-level-track"><i style={{ width: `${levelProgress}%` }} /></span><small>Level {level} · {progress.completedQuizzes} kuis</small></span>
     </button>
     <div className="home-reward-progress" aria-label={`${progress.points} poin kuis, ${progress.completedTopics.length} dari 6 lencana`}>
       <div><span>🧠</span><b>{progress.points.toLocaleString("id-ID")}</b><small>Poin Kuis</small></div>
@@ -366,20 +377,86 @@ const Peringkat: FC<{ progress: QuizProgress; onDeleteRun: (id: string) => void 
   );
 };
 
-const Profil: FC<{ progress: QuizProgress }> = ({ progress }) => {
+const Profil: FC<{
+  progress: QuizProgress;
+  photo: string;
+  photoMessage: string;
+  onPhotoChange: (event: ChangeEvent<HTMLInputElement>) => void;
+  onUpdateName: (name: string) => void;
+}> = ({ progress, photo, photoMessage, onPhotoChange, onUpdateName }) => {
   const { name } = useContext(SettingsContext);
   const level = Math.floor(progress.points / 500) + 1;
   const photoInput = useRef<HTMLInputElement>(null);
-  const [photo, setPhoto] = useState(() => {
-    try {
-      return localStorage.getItem("dolan-pti-profile-photo") ?? "";
-    } catch {
-      return "";
+  const [editingName, setEditingName] = useState(false);
+  const [draftName, setDraftName] = useState(name);
+  const [nameError, setNameError] = useState("");
+
+  const saveName = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const trimmedName = draftName.trim();
+    if (!trimmedName) {
+      setNameError("Nama profil tidak boleh kosong. Masukkan nama terlebih dahulu.");
+      return;
     }
-  });
+    onUpdateName(trimmedName);
+    setDraftName(trimmedName);
+    setNameError("");
+    setEditingName(false);
+  };
+
+  return (
+  <>
+    <h1 className="page-title">🙂 Profil</h1>
+    <div className="card profile">
+      <input ref={photoInput} className="profile-photo-input" type="file" accept="image/jpeg,image/png,.jpg,.jpeg,.png" onChange={onPhotoChange} aria-label="Pilih foto profil" />
+      <button type="button" className="big-avatar" onClick={() => photoInput.current?.click()} aria-label="Ganti foto profil">
+        {photo ? <img src={photo} alt="Foto profil" /> : "🦉"}
+      </button>
+      <button type="button" className="profile-photo-button" onClick={() => photoInput.current?.click()}>Ganti Foto</button>
+      {photoMessage && <p className="profile-photo-message" role="status">{photoMessage}</p>}
+      {editingName ? (
+        <form className="profile-name-form" onSubmit={saveName}>
+          <label htmlFor="profile-name">Nama profil</label>
+          <input id="profile-name" value={draftName} maxLength={16} autoFocus aria-invalid={!!nameError} aria-describedby={nameError ? "profile-name-error" : undefined} onChange={(event) => { setDraftName(event.target.value); if (event.target.value.trim()) setNameError(""); }} />
+          {nameError && <small id="profile-name-error" role="alert">{nameError}</small>}
+          <div><button type="submit" className="profile-photo-button">Simpan</button><button type="button" className="profile-edit-cancel" onClick={() => { setEditingName(false); setDraftName(name); setNameError(""); }}>Batal</button></div>
+        </form>
+      ) : <><h2>Hai, {name}!</h2><button type="button" className="profile-photo-button" onClick={() => { setDraftName(name); setEditingName(true); }}>Edit Profil</button></>}
+      <p className="sub">Level {level} · {progress.points.toLocaleString("id-ID")} Poin Kuis</p>
+      <div className="profile-quiz-stats">
+        <div><b>{progress.completedQuizzes}</b><small>Kuis selesai</small></div>
+        <div><b>{progress.correctAnswers}</b><small>Jawaban benar</small></div>
+      </div>
+      <h3>Lencana Kuis ({progress.completedTopics.length}/{TOPICS.length})</h3>
+      <div className="badges">
+        {TOPICS.map((topic) => {
+          const unlocked = progress.completedTopics.includes(topic.id);
+          return <div key={topic.id} className={`badge ${unlocked ? "unlocked" : "locked"}`} title={unlocked ? `${topic.title} terbuka` : `${topic.title} belum terbuka`}><span>{unlocked ? topic.emoji : "🔒"}</span><small>{topic.title}</small></div>;
+        })}
+      </div>
+    </div>
+  </>
+  );
+};
+
+interface DashboardProps {
+  /** Tab yang dibuka pertama kali */
+  initialTab?: Tab;
+  /** Kembali ke halaman menu utama */
+  onBackToMenu?: () => void;
+  /** Simpan nama pemain ke pengaturan aplikasi */
+  onUpdateName: (name: string) => void;
+}
+
+const Dashboard: FC<DashboardProps> = ({ initialTab = "beranda", onBackToMenu, onUpdateName }) => {
+  const [tab, setTab] = useState<Tab>(initialTab);
+  const [quizTopic, setQuizTopic] = useState<string | null>(null);
+  const [quizKey, setQuizKey] = useState(0);
+  const [progress, setProgress] = useState<QuizProgress>(loadQuizProgress);
+  const [profilePhoto, setProfilePhoto] = useState(loadProfilePhoto);
   const [photoMessage, setPhotoMessage] = useState("");
 
-  const handlePhotoChange = (event: ChangeEvent<HTMLInputElement>) => {
+  const handleProfilePhotoChange = (event: ChangeEvent<HTMLInputElement>) => {
     const input = event.currentTarget;
     const file = input.files?.[0];
     if (!file) return;
@@ -418,8 +495,8 @@ const Profil: FC<{ progress: QuizProgress }> = ({ progress }) => {
         context.fillRect(0, 0, size, size);
         context.drawImage(image, 0, 0, size, size);
         const savedPhoto = canvas.toDataURL("image/jpeg", 0.84);
-        localStorage.setItem("dolan-pti-profile-photo", savedPhoto);
-        setPhoto(savedPhoto);
+        localStorage.setItem(PROFILE_PHOTO_KEY, savedPhoto);
+        setProfilePhoto(savedPhoto);
         setPhotoMessage("Foto profil berhasil diperbarui.");
       } catch {
         setPhotoMessage("Foto gagal disimpan. Coba pilih gambar dengan ukuran file lebih kecil.");
@@ -429,47 +506,6 @@ const Profil: FC<{ progress: QuizProgress }> = ({ progress }) => {
     };
     image.src = objectUrl;
   };
-
-  return (
-  <>
-    <h1 className="page-title">🙂 Profil</h1>
-    <div className="card profile">
-      <input ref={photoInput} className="profile-photo-input" type="file" accept="image/jpeg,image/png,.jpg,.jpeg,.png" onChange={handlePhotoChange} aria-label="Pilih foto profil" />
-      <button type="button" className="big-avatar" onClick={() => photoInput.current?.click()} aria-label="Ganti foto profil">
-        {photo ? <img src={photo} alt="Foto profil" /> : "🦉"}
-      </button>
-      <button type="button" className="profile-photo-button" onClick={() => photoInput.current?.click()}>Ganti Foto</button>
-      {photoMessage && <p className="profile-photo-message" role="status">{photoMessage}</p>}
-      <h2>{name}</h2>
-      <p className="sub">Level {level} · {progress.points.toLocaleString("id-ID")} Poin Kuis</p>
-      <div className="profile-quiz-stats">
-        <div><b>{progress.completedQuizzes}</b><small>Kuis selesai</small></div>
-        <div><b>{progress.correctAnswers}</b><small>Jawaban benar</small></div>
-      </div>
-      <h3>Lencana Kuis ({progress.completedTopics.length}/{TOPICS.length})</h3>
-      <div className="badges">
-        {TOPICS.map((topic) => {
-          const unlocked = progress.completedTopics.includes(topic.id);
-          return <div key={topic.id} className={`badge ${unlocked ? "unlocked" : "locked"}`} title={unlocked ? `${topic.title} terbuka` : `${topic.title} belum terbuka`}><span>{unlocked ? topic.emoji : "🔒"}</span><small>{topic.title}</small></div>;
-        })}
-      </div>
-    </div>
-  </>
-  );
-};
-
-interface DashboardProps {
-  /** Tab yang dibuka pertama kali */
-  initialTab?: Tab;
-  /** Kembali ke halaman menu utama */
-  onBackToMenu?: () => void;
-}
-
-const Dashboard: FC<DashboardProps> = ({ initialTab = "beranda", onBackToMenu }) => {
-  const [tab, setTab] = useState<Tab>(initialTab);
-  const [quizTopic, setQuizTopic] = useState<string | null>(null);
-  const [quizKey, setQuizKey] = useState(0);
-  const [progress, setProgress] = useState<QuizProgress>(loadQuizProgress);
 
   // buka tab kuis; kalau ada id topik, langsung mulai main
   const playQuiz = (id?: string) => {
@@ -507,10 +543,10 @@ const Dashboard: FC<DashboardProps> = ({ initialTab = "beranda", onBackToMenu })
       </header>
 
       <main className={`main ${tab === "beranda" ? "home-main" : ""} ${tab === "kuis" ? "quiz-main" : ""}`}>
-        {tab === "beranda" && <Beranda onPlay={() => playQuiz()} onNavigate={go} progress={progress} onBackToMenu={onBackToMenu} />}
+        {tab === "beranda" && <Beranda onPlay={() => playQuiz()} onNavigate={go} progress={progress} photo={profilePhoto} onBackToMenu={onBackToMenu} />}
         {tab === "kuis" && <Kuis key={quizKey} initialTopic={quizTopic} progress={progress} onQuizComplete={onQuizComplete} />}
         {tab === "peringkat" && <Peringkat progress={progress} onDeleteRun={deleteQuizRun} />}
-        {tab === "profil" && <Profil progress={progress} />}
+        {tab === "profil" && <Profil progress={progress} photo={profilePhoto} photoMessage={photoMessage} onPhotoChange={handleProfilePhotoChange} onUpdateName={onUpdateName} />}
       </main>
 
       <nav className="bottomnav">
