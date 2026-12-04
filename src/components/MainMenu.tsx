@@ -100,7 +100,7 @@ const MainMenu: FC<MainMenuProps> = ({ settings, onChangeSettings, onPlay, onOpe
         {/* area tombol transparan, tepat di atas tombol pada gambar */}
         <button className="mm-hit mm-settings" onClick={() => open("settings")} aria-label="Pengaturan" title="Pengaturan" />
         <button className="mm-hit mm-play" onClick={play} aria-label="Mulai bermain" title="Mulai (Enter)" />
-        <button className="mm-hit mm-team" onClick={() => open("team")} aria-label="Tim dan peringkat" title="Tim & Peringkat" />
+        <button className="mm-hit mm-team" onClick={() => open("team")} aria-label="Tentang dan rekor kuis" title="Tentang & Rekor Kuis" />
       </div>
 
       {modal === "settings" && (
@@ -205,7 +205,7 @@ const MainMenu: FC<MainMenuProps> = ({ settings, onChangeSettings, onPlay, onOpe
                 onOpenLeaderboard();
               }}
             >
-              🏆 Lihat Peringkat
+              🏆 Lihat Rekor Kuis
             </button>
             <button className="mm-btn ghost" onClick={close}>Tutup</button>
           </div>
