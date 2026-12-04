@@ -394,21 +394,7 @@ function App() {
         );
 
       case "Laporan":
-        return (
-          <section>
-            <SectionTitle title="Laporan Hasil 📊" subtitle="Ringkasan aktivitas pembelajaran." />
-            <div className="stats-grid">
-              <Stat value="52" label="Total Siswa" icon="👨‍🎓" />
-              <Stat value="85%" label="Rata-rata Nilai" icon="⭐" />
-              <Stat value="12" label="Permainan" icon="🎮" />
-            </div>
-            <div className="content-card">
-              <h3>Hasil simulasi terakhir</h3>
-              <p>Skor contoh: {score} poin</p>
-              <p>Data ini belum tersimpan ke database.</p>
-            </div>
-          </section>
-        );
+        return <ReportPage score={score} />;
 
       case "Pengaturan":
         return (
@@ -534,6 +520,63 @@ function SectionTitle({ title, subtitle }: { title: string; subtitle: string }) 
 
 function Stat({ value, label, icon }: { value: string; label: string; icon: string }) {
   return <div className="stat-card"><span>{icon}</span><b>{value}</b><small>{label}</small></div>;
+}
+
+const reportRows = [
+  { name: "Raka Putra", classroom: "VII A", activity: "Kuis HTML & CSS", score: 92, status: "Selesai" },
+  { name: "Nadia Putri", classroom: "VII A", activity: "Kuis HTML & CSS", score: 88, status: "Selesai" },
+  { name: "Dimas Saputra", classroom: "VII B", activity: "Logika Dasar", score: 80, status: "Selesai" },
+  { name: "Salsa Ananda", classroom: "VII B", activity: "Logika Dasar", score: 76, status: "Selesai" },
+];
+
+function ReportPage({ score }: { score: number }) {
+  const [period, setPeriod] = useState("Semua periode");
+  const average = Math.round(reportRows.reduce((sum, row) => sum + row.score, 0) / reportRows.length);
+  const exportCsv = () => {
+    const lines = [
+      ["Nama siswa", "Kelas", "Aktivitas", "Nilai", "Status"],
+      ...reportRows.map((row) => [row.name, row.classroom, row.activity, String(row.score), row.status]),
+    ];
+    const csv = lines.map((line) => line.map((value) => `"${value.replaceAll('"', '""')}"`).join(",")).join("\r\n");
+    const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "laporan-dolan-pti.csv";
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <section className="report-page">
+      <SectionTitle title="Laporan Hasil 📊" subtitle="Pantau hasil dan aktivitas belajar siswa." />
+      <div className="report-toolbar">
+        <label>Periode laporan
+          <select value={period} onChange={(event) => setPeriod(event.target.value)}>
+            <option>Semua periode</option><option>7 hari terakhir</option><option>30 hari terakhir</option>
+          </select>
+        </label>
+        <button className="report-export" onClick={exportCsv}>⬇️ Unduh CSV</button>
+      </div>
+      <div className="stats-grid report-stats">
+        <Stat value={String(reportRows.length)} label="Siswa mengerjakan" icon="👨‍🎓" />
+        <Stat value={`${average}%`} label="Rata-rata nilai" icon="⭐" />
+        <Stat value={String(reportRows.length)} label="Aktivitas selesai" icon="🎮" />
+      </div>
+      <div className="report-card">
+        <div className="report-card-heading"><div><h2>Hasil belajar siswa</h2><p>{period} · Data demonstrasi</p></div><span>📈</span></div>
+        <div className="report-table-wrap">
+          <table className="report-table">
+            <thead><tr><th>Nama siswa</th><th>Kelas</th><th>Aktivitas</th><th>Nilai</th><th>Status</th></tr></thead>
+            <tbody>{reportRows.map((row) => <tr key={row.name}>
+              <td><b>{row.name}</b></td><td>{row.classroom}</td><td>{row.activity}</td>
+              <td><span className="report-score">{row.score}</span></td><td><span className="report-status">{row.status}</span></td>
+            </tr>)}</tbody>
+          </table>
+        </div>
+        <div className="report-note">💡 Skor permainan saat ini: <b>{score} poin</b>. Data laporan masih berupa contoh dan belum terhubung ke penyimpanan siswa.</div>
+      </div>
+    </section>
+  );
 }
 
 const profileBadges = [
