@@ -4,8 +4,9 @@ import { sfx } from "../sound";
 import "./Dashboard.css";
 import halamann3 from "../assets/halamann3.png";
 import halamann3Mobile from "../assets/halamann3-mobile.png";
+import RebutSawahDemo from "./RebutSawahDemo";
 
-type Tab = "beranda" | "kuis" | "peringkat" | "profil";
+type Tab = "beranda" | "kuis" | "arena" | "peringkat" | "profil";
 
 interface Topic {
   id: string;
@@ -94,6 +95,7 @@ const BADGES = ["🏅", "🔥", "⭐", "🧠", "🚀", "🎯", "💡", "🏆"];
 const NAV: { id: Tab; label: string; icon: string }[] = [
   { id: "beranda", label: "Beranda", icon: "🏠" },
   { id: "kuis", label: "Kuis", icon: "🎮" },
+  { id: "arena", label: "Rebut Sawah", icon: "🌾" },
   { id: "peringkat", label: "Peringkat", icon: "🏆" },
   { id: "profil", label: "Profil", icon: "🙂" },
 ];
@@ -369,6 +371,7 @@ const Dashboard: FC<DashboardProps> = ({ initialTab = "beranda", onBackToMenu })
       <main className={`main ${tab === "beranda" ? "home-main" : ""}`}>
         {tab === "beranda" && <Beranda onPlay={() => playQuiz()} onNavigate={go} onBackToMenu={onBackToMenu} />}
         {tab === "kuis" && <Kuis key={quizKey} initialTopic={quizTopic} />}
+        {tab === "arena" && <RebutSawahDemo />}
         {tab === "peringkat" && <Peringkat />}
         {tab === "profil" && <Profil />}
       </main>
