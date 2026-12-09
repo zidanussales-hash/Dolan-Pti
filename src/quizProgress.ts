@@ -62,7 +62,7 @@ export function recordQuizResult(topicId: string, score: number, correct: number
     points: current.points + score,
     completedQuizzes: current.completedQuizzes + 1,
     correctAnswers: current.correctAnswers + correct,
-    completedTopics: current.completedTopics.includes(topicId)
+    completedTopics: topicId === "arena" || current.completedTopics.includes(topicId)
       ? current.completedTopics
       : [...current.completedTopics, topicId],
     bestScores: {
@@ -91,7 +91,19 @@ export function recordQuizResult(topicId: string, score: number, correct: number
 
 export function removeQuizRun(id: string): QuizProgress {
   const current = loadQuizProgress();
-  const next = { ...current, runs: current.runs.filter((run) => run.id !== id) };
+  const runs = current.runs.filter((run) => run.id !== id);
+  const bestScores: Record<string, number> = {};
+  for (const run of runs) {
+    bestScores[run.topicId] = Math.max(bestScores[run.topicId] ?? 0, run.points);
+  }
+  const next: QuizProgress = {
+    points: runs.reduce((total, run) => total + run.points, 0),
+    completedQuizzes: runs.length,
+    correctAnswers: runs.reduce((total, run) => total + run.correct, 0),
+    completedTopics: [...new Set(runs.filter((run) => run.topicId !== "arena").map((run) => run.topicId))],
+    bestScores,
+    runs,
+  };
   try {
     localStorage.setItem(KEY, JSON.stringify(next));
   } catch {

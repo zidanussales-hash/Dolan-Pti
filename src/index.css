@@ -15,7 +15,7 @@
   --pink: #ec4899;
   --shadow: 0 10px 30px -12px rgba(29, 78, 216, 0.35);
   --radius: 22px;
-  --font: "Nunito", "Poppins", system-ui, "Segoe UI", Roboto, sans-serif;
+  --font: "Poppins", system-ui, "Segoe UI", Roboto, Arial, sans-serif;
 
   font-family: var(--font);
   color: var(--ink);

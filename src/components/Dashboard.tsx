@@ -1,10 +1,9 @@
-import { useContext, useEffect, useRef, useState, type ChangeEvent, type FC, type FormEvent } from "react";
+import { useContext, useEffect, useRef, useState, type ChangeEvent, type CSSProperties, type FC, type FormEvent } from "react";
 import { SettingsContext } from "../settings";
 import { sfx } from "../sound";
 import { loadQuizProgress, recordQuizResult, removeQuizRun, type QuizProgress } from "../quizProgress";
 import "./Dashboard.css";
-import halamann3 from "../assets/halamann3.png";
-import halamann3Mobile from "../assets/halamann3-mobile.png";
+import DolanArena from "./DolanArena";
 
 const PROFILE_PHOTO_KEY = "dolan-pti-profile-photo";
 
@@ -17,6 +16,7 @@ const loadProfilePhoto = () => {
 };
 
 type Tab = "beranda" | "kuis" | "peringkat" | "profil";
+type PracticeCategory = "Semua" | "Pengenalan" | "Bentuk & warna";
 
 interface Topic {
   id: string;
@@ -31,6 +31,12 @@ interface Question {
   answer: number;
   explain: string;
   visual?: string;
+}
+
+interface CropSource {
+  url: string;
+  width: number;
+  height: number;
 }
 
 const TOPICS: Topic[] = [
@@ -96,10 +102,19 @@ const COLOR_SWATCH: Record<string, string> = {
 
 const NAV: { id: Tab; label: string; icon: string }[] = [
   { id: "beranda", label: "Beranda", icon: "🏠" },
-  { id: "kuis", label: "Kuis", icon: "🎮" },
+  { id: "kuis", label: "Latihan", icon: "🎮" },
   { id: "peringkat", label: "Peringkat", icon: "🏆" },
   { id: "profil", label: "Profil", icon: "🙂" },
 ];
+
+const NavIcon: FC<{ id: Tab }> = ({ id }) => (
+  <svg className="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    {id === "beranda" && <><path d="m3.5 10 8.5-7 8.5 7" /><path d="M5.5 9v11h5v-6h3v6h5V9" /></>}
+    {id === "kuis" && <><path d="M5 6h14M5 12h14M5 18h14" /><path d="M2.5 6h.01M2.5 12h.01M2.5 18h.01" strokeWidth="2.5" /></>}
+    {id === "peringkat" && <><path d="M8 4h8v4a4 4 0 0 1-8 0V4Z" /><path d="M8 6H4v2a4 4 0 0 0 4 4M16 6h4v2a4 4 0 0 1-4 4M12 12v5m-4 3h8m-7-3h6" /></>}
+    {id === "profil" && <><circle cx="12" cy="7.5" r="3.5" /><path d="M4.5 21v-1.5a7.5 7.5 0 0 1 15 0V21" /></>}
+  </svg>
+);
 
 /* ===================== KUIS GAME EDUKASI ===================== */
 const Kuis: FC<{
@@ -111,6 +126,7 @@ const Kuis: FC<{
   const [topicId, setTopicId] = useState<string | null>(null);
   const [playerName, setPlayerName] = useState(defaultPlayerName);
   const [nameError, setNameError] = useState("");
+  const [category, setCategory] = useState<PracticeCategory>("Semua");
   const [idx, setIdx] = useState(0);
   const [picked, setPicked] = useState<number | null>(null);
   const [score, setScore] = useState(0);
@@ -188,34 +204,36 @@ const Kuis: FC<{
 
   /* --- Menu pilih topik --- */
   if (!topicId || !topic) {
+    const categories: PracticeCategory[] = ["Semua", "Pengenalan", "Bentuk & warna"];
+    const filteredTopics = TOPICS.filter((item) => category === "Semua" ||
+      (category === "Pengenalan" && ["gambar", "huruf", "benda"].includes(item.id)) ||
+      (category === "Bentuk & warna" && ["bentuk", "warna", "cocok"].includes(item.id)));
+    const resumeTopic = TOPICS.find((item) => item.id === (initialTopic ?? progress.runs.find((run) => run.topicId !== "arena")?.topicId)) ?? TOPICS[0];
+    const hasPlayed = progress.runs.some((run) => run.topicId === resumeTopic.id);
     return (
-      <>
-        <div className="quiz-intro">
-          <span className="quiz-intro-icon" aria-hidden="true">✦</span>
-          <div><p className="quiz-eyebrow">BELAJAR SAMBIL BERMAIN</p><h1 className="page-title">Yuk, pilih kuis!</h1>
-            <p className="muted">Pilih permainan yang kamu suka, kumpulkan poin, dan buka lencana belajar.</p></div>
-        </div>
+      <section className="practice-menu-home">
+        <div className="practice-page-heading"><h1>Latihan</h1><p>Belajar mandiri dengan permainan singkat. Progres tersimpan di perangkat ini.</p></div>
         <label className="quiz-name-field">
           <span>Nama pemain untuk peringkat</span>
           <input value={playerName} maxLength={24} placeholder="Masukkan nama pemain" aria-invalid={!!nameError} onChange={(event) => { setPlayerName(event.target.value); if (event.target.value.trim()) setNameError(""); }} />
           {nameError && <small role="alert">{nameError}</small>}
         </label>
-        {initialTopicData ? (
-          <button className="cta" onClick={() => start(initialTopicData.id)}>Mulai {initialTopicData.title} →</button>
-        ) : (
-          <div className="quiz-grid">
-            {TOPICS.map((t) => (
-              <button key={t.id} className="quiz-card" style={{ ["--c" as string]: t.color }} onClick={() => start(t.id)}>
-                <span className="quiz-card-number">0{TOPICS.indexOf(t) + 1}</span>
-                <span className="quiz-emoji">{t.emoji}</span>
-                <h3>{t.title}</h3>
-                <p>{progress.completedTopics.includes(t.id) ? `🏅 Lencana terbuka · Rekor ${progress.bestScores[t.id] ?? 0} poin` : `${QUIZ[t.id].length} soal singkat · ${TIME_PER_QUESTION} detik/soal`}</p>
-                <span className="play-pill">Main sekarang <span aria-hidden="true">→</span></span>
-              </button>
-            ))}
-          </div>
-        )}
-      </>
+        <div className="practice-filters" aria-label="Filter kategori latihan">{categories.map((item) => <button key={item} className={category === item ? "selected" : ""} onClick={() => setCategory(item)}>{item}</button>)}</div>
+        <article className="practice-resume"><small>{hasPlayed ? "Lanjutkan latihan terakhir" : "Mulai latihan pilihan"}</small><h2>{resumeTopic.title} · Latihan mandiri</h2>
+          <div className="resume-progress"><i style={{ background: hasPlayed ? "linear-gradient(to right,#fff 100%,rgba(255,255,255,.3) 100%)" : "linear-gradient(to right,#fff 0%,rgba(255,255,255,.3) 0%)" }} /><span>{hasPlayed ? `${QUIZ[resumeTopic.id].length}/${QUIZ[resumeTopic.id].length}` : `0/${QUIZ[resumeTopic.id].length}`}</span></div>
+          <button onClick={() => start(resumeTopic.id)}>{initialTopicData ? `Mulai ${initialTopicData.title}` : hasPlayed ? "Lanjutkan" : "Mulai latihan"}</button>
+        </article>
+        <div className="practice-list-heading"><h2>Semua latihan</h2><span>{filteredTopics.length} topik</span></div>
+        <div className="practice-topic-list">{filteredTopics.map((item) => {
+          const hasRun = progress.runs.some((run) => run.topicId === item.id);
+          const complete = progress.completedTopics.includes(item.id);
+          return <button className="practice-topic-row" key={item.id} onClick={() => start(item.id)}>
+            <span className="practice-topic-symbol" style={{ "--topic-color": item.color } as CSSProperties}>{item.emoji}</span>
+            <span className="practice-topic-copy"><b>{item.title}</b><small>{QUIZ[item.id].length} soal · {hasRun ? `rekor ${progress.bestScores[item.id] ?? 0} poin` : `${TIME_PER_QUESTION} detik per soal`}</small></span>
+            <span className={`practice-status ${complete ? "complete" : ""}`}>{complete ? "Selesai" : hasRun ? "Lanjut" : "Baru"}</span>
+          </button>;
+        })}</div>
+      </section>
     );
   }
 
@@ -307,83 +325,168 @@ const Kuis: FC<{
 
 /* ===================== HALAMAN ===================== */
 const Beranda: FC<{
-  onPlay: () => void;
+  onArena: () => void;
+  onPlay: (topicId?: string) => void;
   onNavigate: (tab: Tab) => void;
   progress: QuizProgress;
   photo: string;
   onBackToMenu?: () => void;
-}> = ({ onPlay, onNavigate, progress, photo, onBackToMenu }) => {
+}> = ({ onArena, onPlay, onNavigate, progress, photo }) => {
   const { name } = useContext(SettingsContext);
+  const [now] = useState(() => Date.now());
   const level = Math.floor(progress.points / 500) + 1;
-  const levelProgress = (progress.points % 500) / 5;
-  return <section className="home-image-stage" aria-label="Menu utama Dolan PTI">
-    <picture className="home-picture">
-      <source media="(orientation: portrait)" srcSet={halamann3Mobile} />
-      <img src={halamann3} alt="Beranda Dolan PTI" className="home-image" />
-    </picture>
-    <button className="home-player-progress" onClick={() => onNavigate("profil")} aria-label={`Profil ${name}, level ${level}`}>
-      <span className="home-player-avatar">{photo ? <img src={photo} alt="" /> : "🦉"}</span>
-      <span className="home-player-copy"><b>Hai, {name}</b><span className="home-level-track"><i style={{ width: `${levelProgress}%` }} /></span><small>Level {level} · {progress.completedQuizzes} kuis</small></span>
+  const weekAgo = now - 7 * 24 * 60 * 60 * 1000;
+  const playerRuns = progress.runs.filter((run) => run.playerName.toLocaleLowerCase() === name.trim().toLocaleLowerCase());
+  const recentRuns = playerRuns.filter((run) => run.completedAt >= weekAgo);
+  const weeklyPoints = recentRuns.reduce((sum, run) => sum + run.points, 0);
+  const answered = playerRuns.reduce((sum, run) => sum + run.total, 0);
+  const correct = playerRuns.reduce((sum, run) => sum + run.correct, 0);
+  const accuracy = answered ? Math.round((correct / answered) * 100) : 0;
+  const standings = Object.entries(progress.runs.reduce<Record<string, number>>((scores, run) => {
+    const key = run.playerName.trim().toLocaleLowerCase();
+    scores[key] = (scores[key] ?? 0) + run.points;
+    return scores;
+  }, {})).sort((a, b) => b[1] - a[1]);
+  const rank = standings.findIndex(([player]) => player === name.trim().toLocaleLowerCase());
+  return <section className="home-dashboard" aria-label="Beranda Dolan PTI">
+    <header className="home-welcome">
+      <button className="home-avatar" onClick={() => onNavigate("profil")} aria-label="Buka profil pengguna">
+        {photo ? <img className="profile-photo-image" src={photo} alt="" /> : name.trim().slice(0, 2).toUpperCase() || "🦉"}
+      </button>
+      <div className="home-greeting"><small>DOLAN PTI · RUANG BELAJAR</small><h1>Hai, {name}</h1><p>Level {level} · {progress.points.toLocaleString("id-ID")} poin</p></div>
+      <span className="home-notification" aria-hidden="true">🔔<i /></span>
+    </header>
+    <article className="class-challenge">
+      <p className="challenge-status"><i /> Tantangan belajar untukmu</p><h2>Speed Clash<br />Matematika · Bab 3</h2>
+      <p className="challenge-caption">Mode simulasi kelas · latihan cepat</p><button className="challenge-button" onClick={onArena}>Gabung sekarang <span>→</span></button>
+    </article>
+    <button className="room-prompt" type="button" onClick={onArena} aria-label="Masukkan kode room">
+      <span className="room-icon">⌗</span><span><b>Punya kode room?</b><small>Masukkan kode atau pindai QR dari smartboard</small></span><span className="room-arrow" aria-hidden="true">→</span>
     </button>
-    <div className="home-reward-progress" aria-label={`${progress.points} poin kuis, ${progress.completedTopics.length} dari 6 lencana`}>
-      <div><span>🧠</span><b>{progress.points.toLocaleString("id-ID")}</b><small>Poin Kuis</small></div>
-      <div><span>🏅</span><b>{progress.completedTopics.length}/6</b><small>Lencana</small></div>
-    </div>
-    <button className="home-hotspot start" aria-label="Mulai kuis" onClick={onPlay} />
-    {onBackToMenu && <button className="home-hotspot settings" aria-label="Pengaturan" onClick={onBackToMenu} />}
-    <button className="home-hotspot home-nav" aria-label="Beranda" onClick={() => onNavigate("beranda")} />
-    <button className="home-hotspot quiz-nav" aria-label="Kuis" onClick={() => onNavigate("kuis")} />
-    <button className="home-hotspot rank-nav" aria-label="Peringkat" onClick={() => onNavigate("peringkat")} />
-    <button className="home-hotspot profile-nav" aria-label="Profil" onClick={() => onNavigate("profil")} />
+    <section className="home-stats" aria-label="Ringkasan progres">
+      <article className="home-stat"><small>Poin minggu ini</small><b>{weeklyPoints.toLocaleString("id-ID")}</b><div className="stat-track"><i style={{ width: `${Math.min(weeklyPoints / 10, 100)}%` }} /></div><span>{recentRuns.length ? `${recentRuns.length} permainan` : "Mulai latihan hari ini"}</span></article>
+      <article className="home-stat"><small>Peringkat kamu</small><b>{rank >= 0 ? `#${rank + 1}` : "—"}</b><div className="stat-track teal"><i style={{ width: rank >= 0 ? `${Math.max(20, 100 - rank * 12)}%` : "0%" }} /></div><span>{standings.length ? `dari ${standings.length} pemain` : "Mulai latihan untuk masuk"}</span></article>
+      <article className="home-stat"><small>Akurasi</small><b>{accuracy}%</b><div className="stat-track navy"><i style={{ width: `${accuracy}%` }} /></div><span>{playerRuns.length ? `${playerRuns.length} latihan selesai` : "Belum ada latihan"}</span></article>
+    </section>
+    <section className="independent-practice">
+      <div className="practice-heading"><h2>Latihan mandiri</h2><button onClick={() => onNavigate("kuis")}>Semua</button></div>
+      <div className="practice-list">{TOPICS.slice(0, 2).map((topic) => <article className="practice-card" key={topic.id}>
+        <span className="practice-icon" style={{ "--topic-color": topic.color } as CSSProperties}>{topic.emoji}</span>
+        <div className="practice-info"><b>{topic.title}</b><small>{QUIZ[topic.id].length} soal · {progress.completedTopics.includes(topic.id) ? "Lencana terbuka" : "Mulai belajar"}</small></div>
+        <button onClick={() => onPlay(topic.id)}>Main</button>
+      </article>)}</div>
+    </section>
   </section>;
 };
-const Peringkat: FC<{ progress: QuizProgress; onDeleteRun: (id: string) => void }> = ({ progress, onDeleteRun }) => {
-  const runs = [...progress.runs].sort((a, b) => b.points - a.points || b.correct - a.correct || b.completedAt - a.completedAt);
+type RankingMode = "mandiri" | "tim";
+const Peringkat: FC<{ progress: QuizProgress; initialMode: RankingMode; onDeleteRun: (id: string) => void }> = ({ progress, initialMode, onDeleteRun }) => {
+  const [mode, setMode] = useState<RankingMode>(initialMode);
+  const [period, setPeriod] = useState<"minggu" | "bulan">("minggu");
+  const { name } = useContext(SettingsContext);
+  const now = new Date();
+  const cutoffDate = period === "minggu" ? new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7)) : new Date(now.getFullYear(), now.getMonth(), 1);
+  const modeRuns = progress.runs.filter((run) => (run.topicId === "arena" ? "tim" : "mandiri") === mode && run.completedAt >= cutoffDate.getTime());
+  const standings = Object.values(modeRuns.reduce<Record<string, { playerName: string; points: number; games: number }>>((grouped, run) => {
+    const key = run.playerName.trim().toLocaleLowerCase();
+    const entry = grouped[key] ?? { playerName: run.playerName, points: 0, games: 0 };
+    entry.points += run.points; entry.games += 1;
+    grouped[key] = entry; return grouped;
+  }, {})).sort((a, b) => b.points - a.points || b.games - a.games || a.playerName.localeCompare(b.playerName));
+  const currentName = name.trim().toLocaleLowerCase();
+  const myRank = standings.findIndex((entry) => entry.playerName.trim().toLocaleLowerCase() === currentName);
+  const podium = [standings[1], standings[0], standings[2]];
+  const modeLabel = mode === "tim" ? "Arena tim" : "Latihan mandiri";
+  const initials = (playerName: string) => playerName.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
   return (
-    <>
-      <h1 className="page-title">🏆 Rekor Kuis</h1>
-      <div className="card quiz-records">
-        <p className="quiz-records-intro">Rekor terbaikmu di setiap permainan</p>
-        {TOPICS.toSorted((a, b) => (progress.bestScores[b.id] ?? 0) - (progress.bestScores[a.id] ?? 0)).map((topic, i) => {
-          const best = progress.bestScores[topic.id] ?? 0;
-          const unlocked = progress.completedTopics.includes(topic.id);
-          return <div key={topic.id} className="quiz-record-row">
-            <span className="record-rank">{best ? ["🥇", "🥈", "🥉"][i] ?? `${i + 1}` : "—"}</span>
-            <span className="record-icon" style={{ ["--c" as string]: topic.color }}>{topic.emoji}</span>
-            <span className="record-name"><b>{topic.title}</b><small>{unlocked ? "Lencana terbuka" : "Belum dimainkan"}</small></span>
-            <b className="record-score">{best ? `${best} poin` : "—"}</b>
-          </div>;
-        })}
-        <div className="quiz-total-progress">🧠 {progress.points.toLocaleString("id-ID")} Poin Kuis <span>·</span> ✅ {progress.correctAnswers} jawaban benar</div>
+    <section className="leaderboard-page">
+      <header className="leaderboard-title"><h1>Peringkat</h1><small>{mode === "tim" ? "ARENA" : "LATIHAN"}</small></header>
+      <div className="leaderboard-switch" role="tablist" aria-label="Jenis peringkat">
+        <button role="tab" aria-selected={mode === "mandiri"} className={mode === "mandiri" ? "selected" : ""} onClick={() => setMode("mandiri")}>Mandiri</button>
+        <button role="tab" aria-selected={mode === "tim"} className={mode === "tim" ? "selected" : ""} onClick={() => setMode("tim")}>Tim</button>
       </div>
-      <section className="card rank-history">
-        <h2>Hasil permainan berdasarkan nama</h2>
-        {runs.length === 0 ? <p className="rank-empty">Belum ada hasil. Mainkan kuis untuk mulai mengisi peringkat.</p> : (
-          <ol className="rank-run-list">
-            {runs.map((run, index) => {
-              const topic = TOPICS.find((item) => item.id === run.topicId);
-              const completed = new Date(run.completedAt).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" });
-              return <li key={run.id} className="rank-run-row">
-                <span className="rank-run-place">{index + 1}</span>
-                <span className="rank-run-info"><b>{run.playerName}</b><small>{topic?.title ?? "Kuis"} · {run.correct} dari {run.total} benar · {completed}</small></span>
-                <strong className="rank-run-points">{run.points.toLocaleString("id-ID")} poin</strong>
-                <button type="button" className="rank-run-delete" aria-label={`Hapus hasil kuis ${run.playerName}`} onClick={() => onDeleteRun(run.id)}>Hapus</button>
-              </li>;
-            })}
-          </ol>
-        )}
-      </section>
-    </>
+      <p className="leaderboard-caption">{mode === "tim" ? "Hasil dari permainan Dolan PTI Arena." : "Hasil dari permainan latihan mandiri."} Skor tersimpan di perangkat ini.</p>
+      <div className="leaderboard-period" aria-label="Periode peringkat">
+        <button className={period === "minggu" ? "selected" : ""} onClick={() => setPeriod("minggu")}>Minggu ini</button><button className={period === "bulan" ? "selected" : ""} onClick={() => setPeriod("bulan")}>Bulan ini</button>
+      </div>
+      {standings.length ? <>
+        <div className="leaderboard-podium">{podium.map((entry, index) => {
+          if (!entry) return <div className="podium-slot-empty" key={`empty-${index}`} />;
+          const place = standings.indexOf(entry) + 1;
+          const isMe = entry.playerName.trim().toLocaleLowerCase() === currentName;
+          return <article className={`podium-player place-${place} ${isMe ? "is-me" : ""}`} key={entry.playerName}>
+            <span className="podium-avatar">{initials(entry.playerName)}</span><b>{isMe ? `${entry.playerName} (kamu)` : entry.playerName}</b><small>{entry.points.toLocaleString("id-ID")} poin</small><div className="podium-block"><strong>{place}</strong></div>
+          </article>;
+        })}</div>
+        {standings.length > 3 && <ol className="leaderboard-list" start={4}>{standings.slice(3, 12).map((entry, index) => {
+          const isMe = entry.playerName.trim().toLocaleLowerCase() === currentName;
+          return <li className={isMe ? "is-me" : ""} key={entry.playerName}><span className="leaderboard-list-place">{index + 4}</span><span className="leaderboard-list-avatar">{initials(entry.playerName)}</span><b>{entry.playerName}{isMe && <small> · kamu</small>}</b><span className="leaderboard-games">{entry.games} game</span><strong>{entry.points.toLocaleString("id-ID")}</strong></li>;
+        })}</ol>}
+        {myRank >= 0 && <div className="leaderboard-you"><b>#{myRank + 1}</b><span>{myRank === 0 ? "Kamu berada di posisi pertama" : `Selisih ${standings[0].points - standings[myRank].points} poin dari posisi #1`}</span><strong>{standings[myRank].points.toLocaleString("id-ID")}</strong></div>}
+      </> : <div className="rank-empty"><span>🏁</span><b>Belum ada hasil {modeLabel.toLowerCase()}</b><p>{mode === "tim" ? "Selesaikan permainan di Dolan PTI Arena untuk mengisi peringkat tim." : "Selesaikan latihan mandiri untuk mengisi peringkat ini."}</p></div>}
+      {modeRuns.length > 0 && <section className="leaderboard-history"><h2>Hasil terbaru</h2>{[...modeRuns].sort((a, b) => b.completedAt - a.completedAt).slice(0, 8).map((run) => {
+        const topic = TOPICS.find((item) => item.id === run.topicId);
+        const date = new Date(run.completedAt).toLocaleDateString("id-ID", { day: "numeric", month: "short" });
+        return <article key={run.id}><span>{run.topicId === "arena" ? "⚡" : topic?.emoji ?? "🎮"}</span><b>{run.playerName}<small>{run.topicId === "arena" ? "Dolan PTI Arena" : topic?.title ?? "Latihan"} · {date}</small></b><strong>+{run.points}</strong><button onClick={() => onDeleteRun(run.id)} aria-label={`Hapus hasil ${run.playerName}`}>Hapus</button></article>;
+      })}</section>}
+    </section>
   );
+};
+
+const ProfileCropDialog: FC<{
+  source: CropSource;
+  onCancel: () => void;
+  onSave: (photo: string) => void;
+}> = ({ source, onCancel, onSave }) => {
+  const imageRef = useRef<HTMLImageElement>(null);
+  const [zoom, setZoom] = useState(1);
+  const [horizontal, setHorizontal] = useState(50);
+  const [vertical, setVertical] = useState(50);
+  const width = (source.width >= source.height ? 100 : source.width / source.height * 100) * zoom;
+  const height = (source.height >= source.width ? 100 : source.height / source.width * 100) * zoom;
+  const save = () => {
+    const image = imageRef.current;
+    if (!image?.complete || !image.naturalWidth || !image.naturalHeight) return;
+    const size = 512;
+    const scale = Math.max(size / image.naturalWidth, size / image.naturalHeight) * zoom;
+    const cropWidth = image.naturalWidth * scale;
+    const cropHeight = image.naturalHeight * scale;
+    const offsetX = (size - cropWidth) * horizontal / 100;
+    const offsetY = (size - cropHeight) * vertical / 100;
+    const canvas = document.createElement("canvas");
+    canvas.width = size;
+    canvas.height = size;
+    const context = canvas.getContext("2d");
+    if (!context) return;
+    context.drawImage(image, offsetX, offsetY, cropWidth, cropHeight);
+    onSave(canvas.toDataURL("image/jpeg", 0.88));
+  };
+
+  return <div className="profile-crop-backdrop" role="dialog" aria-modal="true" aria-labelledby="crop-title">
+    <section className="profile-crop-dialog">
+      <header className="profile-crop-heading"><div><p className="profile-crop-eyebrow">SESUAIKAN FOTO</p><h2 id="crop-title">Atur foto profil</h2></div><button type="button" className="profile-crop-close" onClick={onCancel} aria-label="Batalkan pemotongan foto">×</button></header>
+      <p className="profile-crop-help">Geser pengaturan untuk memilih bagian gambar. Pratinjau ini akan digunakan di seluruh profil.</p>
+      <div className="profile-crop-preview" aria-label="Pratinjau foto profil persegi">
+        <img ref={imageRef} src={source.url} alt="Pratinjau crop foto profil" style={{ width: `${width}%`, height: `${height}%`, left: `${100 - width ? (100 - width) * horizontal / 100 : 0}%`, top: `${100 - height ? (100 - height) * vertical / 100 : 0}%` }} />
+        <span className="profile-crop-frame" aria-hidden="true" />
+      </div>
+      <label className="crop-control"><span><b>Perbesar foto</b><output>{zoom.toFixed(1)}×</output></span><input type="range" min="1" max="3" step="0.05" value={zoom} onChange={(event) => setZoom(Number(event.target.value))} /></label>
+      <label className="crop-control"><span><b>Posisi horizontal</b><output>{Math.round(horizontal)}%</output></span><input type="range" min="0" max="100" value={horizontal} onChange={(event) => setHorizontal(Number(event.target.value))} /></label>
+      <label className="crop-control"><span><b>Posisi vertikal</b><output>{Math.round(vertical)}%</output></span><input type="range" min="0" max="100" value={vertical} onChange={(event) => setVertical(Number(event.target.value))} /></label>
+      <div className="profile-crop-actions"><button type="button" className="profile-crop-cancel" onClick={onCancel}>Batal</button><button type="button" className="profile-crop-save" onClick={save}>Simpan foto</button></div>
+    </section>
+  </div>;
 };
 
 const Profil: FC<{
   progress: QuizProgress;
   photo: string;
   photoMessage: string;
+  cropSource: CropSource | null;
   onPhotoChange: (event: ChangeEvent<HTMLInputElement>) => void;
+  onCancelCrop: () => void;
+  onSaveCrop: (photo: string) => void;
   onUpdateName: (name: string) => void;
-}> = ({ progress, photo, photoMessage, onPhotoChange, onUpdateName }) => {
+}> = ({ progress, photo, photoMessage, cropSource, onPhotoChange, onCancelCrop, onSaveCrop, onUpdateName }) => {
   const { name } = useContext(SettingsContext);
   const level = Math.floor(progress.points / 500) + 1;
   const photoInput = useRef<HTMLInputElement>(null);
@@ -406,11 +509,11 @@ const Profil: FC<{
 
   return (
   <>
-    <h1 className="page-title">🙂 Profil</h1>
+    <h1 className="page-title">Profil</h1>
     <div className="card profile">
       <input ref={photoInput} className="profile-photo-input" type="file" accept="image/jpeg,image/png,.jpg,.jpeg,.png" onChange={onPhotoChange} aria-label="Pilih foto profil" />
       <button type="button" className="big-avatar" onClick={() => photoInput.current?.click()} aria-label="Ganti foto profil">
-        {photo ? <img src={photo} alt="Foto profil" /> : "🦉"}
+        {photo ? <img className="profile-photo-image" src={photo} alt="Foto profil" /> : "🦉"}
       </button>
       <button type="button" className="profile-photo-button" onClick={() => photoInput.current?.click()}>Ganti Foto</button>
       {photoMessage && <p className="profile-photo-message" role="status">{photoMessage}</p>}
@@ -435,6 +538,7 @@ const Profil: FC<{
         })}
       </div>
     </div>
+    {cropSource && <ProfileCropDialog source={cropSource} onCancel={onCancelCrop} onSave={onSaveCrop} />}
   </>
   );
 };
@@ -449,12 +553,23 @@ interface DashboardProps {
 }
 
 const Dashboard: FC<DashboardProps> = ({ initialTab = "beranda", onBackToMenu, onUpdateName }) => {
+  const { name: profileName } = useContext(SettingsContext);
   const [tab, setTab] = useState<Tab>(initialTab);
   const [quizTopic, setQuizTopic] = useState<string | null>(null);
   const [quizKey, setQuizKey] = useState(0);
   const [progress, setProgress] = useState<QuizProgress>(loadQuizProgress);
   const [profilePhoto, setProfilePhoto] = useState(loadProfilePhoto);
   const [photoMessage, setPhotoMessage] = useState("");
+  const [cropSource, setCropSource] = useState<CropSource | null>(null);
+  const [arenaOpen, setArenaOpen] = useState(false);
+  const [arenaChoiceOpen, setArenaChoiceOpen] = useState(false);
+  const [arenaInitialCode, setArenaInitialCode] = useState("");
+  const [rankingMode, setRankingMode] = useState<RankingMode>("mandiri");
+
+  useEffect(() => {
+    if (!cropSource) return;
+    return () => URL.revokeObjectURL(cropSource.url);
+  }, [cropSource]);
 
   const handleProfilePhotoChange = (event: ChangeEvent<HTMLInputElement>) => {
     const input = event.currentTarget;
@@ -477,34 +592,28 @@ const Dashboard: FC<DashboardProps> = ({ initialTab = "beranda", onBackToMenu, o
       input.value = "";
     };
     image.onload = () => {
-      URL.revokeObjectURL(objectUrl);
-      if (image.naturalWidth !== image.naturalHeight) {
-        setPhotoMessage("Foto harus berbentuk persegi (rasio 1:1). Pilih gambar persegi yang lain.");
+      if (!image.naturalWidth || !image.naturalHeight) {
+        URL.revokeObjectURL(objectUrl);
+        setPhotoMessage("Ukuran gambar tidak dapat dibaca. Pilih gambar lain.");
         input.value = "";
         return;
       }
-
-      try {
-        const canvas = document.createElement("canvas");
-        const size = Math.min(image.naturalWidth, 512);
-        canvas.width = size;
-        canvas.height = size;
-        const context = canvas.getContext("2d");
-        if (!context) throw new Error("Canvas tidak tersedia");
-        context.fillStyle = "#fff";
-        context.fillRect(0, 0, size, size);
-        context.drawImage(image, 0, 0, size, size);
-        const savedPhoto = canvas.toDataURL("image/jpeg", 0.84);
-        localStorage.setItem(PROFILE_PHOTO_KEY, savedPhoto);
-        setProfilePhoto(savedPhoto);
-        setPhotoMessage("Foto profil berhasil diperbarui.");
-      } catch {
-        setPhotoMessage("Foto gagal disimpan. Coba pilih gambar dengan ukuran file lebih kecil.");
-      } finally {
-        input.value = "";
-      }
+      setCropSource({ url: objectUrl, width: image.naturalWidth, height: image.naturalHeight });
+      setPhotoMessage("");
+      input.value = "";
     };
     image.src = objectUrl;
+  };
+
+  const saveProfilePhoto = (savedPhoto: string) => {
+    try {
+      localStorage.setItem(PROFILE_PHOTO_KEY, savedPhoto);
+      setProfilePhoto(savedPhoto);
+      setPhotoMessage("Foto profil berhasil diperbarui.");
+    } catch {
+      setPhotoMessage("Foto gagal disimpan. Coba gambar yang lebih kecil atau bersihkan ruang penyimpanan browser.");
+    }
+    setCropSource(null);
   };
 
   // buka tab kuis; kalau ada id topik, langsung mulai main
@@ -514,20 +623,28 @@ const Dashboard: FC<DashboardProps> = ({ initialTab = "beranda", onBackToMenu, o
     setTab("kuis");
   };
 
-  const go = (t: Tab) => (t === "kuis" ? playQuiz() : setTab(t));
+  const go = (t: Tab) => {
+    if (t === "kuis") { playQuiz(); return; }
+    if (t === "peringkat") setRankingMode("mandiri");
+    setTab(t);
+  };
   const onQuizComplete = (topicId: string, score: number, correct: number, total: number, playerName: string) => {
     setProgress(recordQuizResult(topicId, score, correct, total, playerName));
   };
   const deleteQuizRun = (id: string) => setProgress(removeQuizRun(id));
+  const openArena = (code = "") => { setArenaInitialCode(code); setArenaChoiceOpen(false); setArenaOpen(true); };
+  const finishArena = (score: number, correct: number, total: number, playerName: string) => {
+    setProgress(recordQuizResult("arena", score, correct, total, playerName));
+  };
 
   return (
-    <div className={`app ${tab === "beranda" ? "home-mode" : ""}`}>
+    <div className="app">
       <aside className="sidebar">
         <div className="brand"><span className="logo">D</span><div><b>DOLAN PTI</b><small>Belajar jadi seru</small></div></div>
         <nav>
           {NAV.map((n) => (
             <button key={n.id} className={tab === n.id ? "active" : ""} onClick={() => go(n.id)}>
-              <span>{n.icon}</span>{n.label}
+              <span><NavIcon id={n.id} /></span>{n.label}
             </button>
           ))}
         </nav>
@@ -543,16 +660,26 @@ const Dashboard: FC<DashboardProps> = ({ initialTab = "beranda", onBackToMenu, o
       </header>
 
       <main className={`main ${tab === "beranda" ? "home-main" : ""} ${tab === "kuis" ? "quiz-main" : ""}`}>
-        {tab === "beranda" && <Beranda onPlay={() => playQuiz()} onNavigate={go} progress={progress} photo={profilePhoto} onBackToMenu={onBackToMenu} />}
+        {tab === "beranda" && <Beranda onArena={() => setArenaChoiceOpen(true)} onPlay={playQuiz} onNavigate={go} progress={progress} photo={profilePhoto} />}
         {tab === "kuis" && <Kuis key={quizKey} initialTopic={quizTopic} progress={progress} onQuizComplete={onQuizComplete} />}
-        {tab === "peringkat" && <Peringkat progress={progress} onDeleteRun={deleteQuizRun} />}
-        {tab === "profil" && <Profil progress={progress} photo={profilePhoto} photoMessage={photoMessage} onPhotoChange={handleProfilePhotoChange} onUpdateName={onUpdateName} />}
+        {tab === "peringkat" && <Peringkat progress={progress} initialMode={rankingMode} onDeleteRun={deleteQuizRun} />}
+        {tab === "profil" && <Profil progress={progress} photo={profilePhoto} photoMessage={photoMessage} cropSource={cropSource} onPhotoChange={handleProfilePhotoChange} onCancelCrop={() => setCropSource(null)} onSaveCrop={saveProfilePhoto} onUpdateName={onUpdateName} />}
       </main>
 
-      <nav className="bottomnav">
+      {arenaChoiceOpen && <div className="arena-choice-backdrop" role="dialog" aria-modal="true" aria-label="Pilih permainan">
+        <div className="arena-choice-card"><button className="arena-choice-close" onClick={() => setArenaChoiceOpen(false)} aria-label="Tutup">✕</button><span className="arena-choice-icon">⚡</span><h2>Mau main yang mana?</h2><p>Masuk ke arena kelas atau berlatih sendiri.</p>
+          <button className="arena-choice-primary" onClick={() => openArena("482913")}>Gabung sekarang</button>
+          <button className="arena-choice-room" onClick={() => openArena("")}>Punya kode room?</button>
+          <button className="arena-choice-solo" onClick={() => { setArenaChoiceOpen(false); playQuiz(); }}>Kuis mandiri</button>
+        </div>
+      </div>}
+      {arenaOpen && <DolanArena initialName={profileName} initialCode={arenaInitialCode} onExit={() => setArenaOpen(false)} onFinish={finishArena} />}
+
+      <nav className="bottomnav liquid-tabbar" aria-label="Navigasi utama">
+        <span className="liquid-tab-indicator" aria-hidden="true" style={{ transform: `translateX(${Math.max(0, NAV.findIndex((item) => item.id === tab)) * 100}%)` }} />
         {NAV.map((n) => (
-          <button key={n.id} className={tab === n.id ? "active" : ""} onClick={() => go(n.id)}>
-            <span>{n.icon}</span><small>{n.label}</small>
+          <button key={n.id} type="button" className={tab === n.id ? "active" : ""} aria-current={tab === n.id ? "page" : undefined} onClick={() => go(n.id)}>
+            <span><NavIcon id={n.id} /></span><small>{n.label}</small>
           </button>
         ))}
       </nav>
