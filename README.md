@@ -73,3 +73,23 @@ export default defineConfig([
 ])
 
 ```
+
+## Backend siswa DOLAN
+
+Project ini menggunakan API dari folder `../Dolan-API/api` melalui endpoint mobile siswa dan login guru. Folder `Dolan-API` berada di samping folder `Dolan-Pti`. Alamat API frontend diatur di file `.env` berdasarkan [.env.example](.env.example):
+
+```env
+VITE_DOLAN_API_URL=http://localhost:3000
+```
+
+Jalankan API dari folder `../Dolan-API/api` dan MySQL sesuai README di `../Dolan-API`. Jalankan frontend game dari folder project ini dengan `npm run dev`. Untuk membuka aplikasi dari HP, ganti `localhost` dengan alamat IP laptop yang dapat dijangkau HP, lalu mulai ulang Vite.
+
+Skema tabel tersedia di [database/dolan-init.sql](database/dolan-init.sql). Setelah MySQL berjalan, buka phpMyAdmin, pilih tab Impor, lalu pilih file tersebut. Skrip membuat database `dolan` dan tabel yang belum ada tanpa menghapus tabel lama. Skrip ini tidak menambahkan akun atau data demo.
+
+Di Arena, masukkan kode kelas dan NIS siswa, lalu gabung dengan kode room. Akun contoh backend: `KLS-7Q2` / `20261040`. Daftar sesi Beranda, katalog Latihan, pengiriman jawaban dan pembahasannya, serta peringkat kelas memakai API. Token siswa tersimpan di browser dan dapat diputus dari halaman Profil.
+
+Saat aplikasi dibuka, halaman login guru tampil sebelum splash. Form login memakai endpoint `POST /api/auth/login`; untuk data demo gunakan `guru@dolan.test` / `password123` (tersedia setelah database backend diisi dengan seed). Frontend dan backend berjalan terpisah di port `5173` dan `3000`; sesuaikan `VITE_DOLAN_API_URL` di `.env` bila API memakai alamat lain.
+
+Backend belum menyediakan endpoint soal live untuk siswa atau event sinkronisasi smartboard. Jadi, gabung room tercatat di server, sedangkan soal dan skor Arena masih simulasi lokal. Latihan kelas dari menu Latihan tercatat penuh di backend.
+
+Catatan: `api/database/seed.js` di backend mengosongkan tabel sebelum mengisi data demo. Jangan jalankan seed pada database yang datanya ingin dipertahankan.

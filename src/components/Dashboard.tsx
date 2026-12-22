@@ -1,9 +1,11 @@
-import { useContext, useEffect, useRef, useState, type ChangeEvent, type CSSProperties, type FC, type FormEvent } from "react";
+import { useCallback, useContext, useEffect, useRef, useState, type ChangeEvent, type CSSProperties, type FC, type FormEvent } from "react";
 import { SettingsContext } from "../settings";
 import { sfx } from "../sound";
 import { loadQuizProgress, recordQuizResult, removeQuizRun, type QuizProgress } from "../quizProgress";
 import "./Dashboard.css";
 import DolanArena from "./DolanArena";
+import BackendPractice from "./BackendPractice";
+import { clearStudentSession, DolanApiError, fetchMobileHome, fetchMobileRanking, loadStudentSession, saveStudentSession, type MobileHome, type MobileRanking, type StudentSession } from "../services/dolanApi";
 
 const PROFILE_PHOTO_KEY = "dolan-pti-profile-photo";
 
@@ -120,8 +122,11 @@ const NavIcon: FC<{ id: Tab }> = ({ id }) => (
 const Kuis: FC<{
   initialTopic: string | null;
   progress: QuizProgress;
+  studentSession: StudentSession | null;
+  onOpenBackendPractice: () => void;
+  onConnectStudent: () => void;
   onQuizComplete: (topicId: string, score: number, correct: number, total: number, playerName: string) => void;
-}> = ({ initialTopic, progress, onQuizComplete }) => {
+}> = ({ initialTopic, progress, studentSession, onOpenBackendPractice, onConnectStudent, onQuizComplete }) => {
   const { name: defaultPlayerName, timePerQuestion: TIME_PER_QUESTION } = useContext(SettingsContext);
   const [topicId, setTopicId] = useState<string | null>(null);
   const [playerName, setPlayerName] = useState(defaultPlayerName);
@@ -218,6 +223,7 @@ const Kuis: FC<{
           <input value={playerName} maxLength={24} placeholder="Masukkan nama pemain" aria-invalid={!!nameError} onChange={(event) => { setPlayerName(event.target.value); if (event.target.value.trim()) setNameError(""); }} />
           {nameError && <small role="alert">{nameError}</small>}
         </label>
+        <section className="backend-practice-entry"><div><b>Latihan dari kelas</b><small>{studentSession ? `Akun ${studentSession.siswa.nama} · materi dari guru` : "Hubungkan akun siswa untuk memuat kuis dari guru"}</small></div><button type="button" onClick={studentSession ? onOpenBackendPractice : onConnectStudent}>{studentSession ? "Lihat kuis" : "Hubungkan"} →</button></section>
         <div className="practice-filters" aria-label="Filter kategori latihan">{categories.map((item) => <button key={item} className={category === item ? "selected" : ""} onClick={() => setCategory(item)}>{item}</button>)}</div>
         <article className="practice-resume"><small>{hasPlayed ? "Lanjutkan latihan terakhir" : "Mulai latihan pilihan"}</small><h2>{resumeTopic.title} · Latihan mandiri</h2>
           <div className="resume-progress"><i style={{ background: hasPlayed ? "linear-gradient(to right,#fff 100%,rgba(255,255,255,.3) 100%)" : "linear-gradient(to right,#fff 0%,rgba(255,255,255,.3) 0%)" }} /><span>{hasPlayed ? `${QUIZ[resumeTopic.id].length}/${QUIZ[resumeTopic.id].length}` : `0/${QUIZ[resumeTopic.id].length}`}</span></div>
@@ -330,8 +336,10 @@ const Beranda: FC<{
   onNavigate: (tab: Tab) => void;
   progress: QuizProgress;
   photo: string;
+  mobileHome: MobileHome | null;
+  onJoinRoom: (code: string) => void;
   onBackToMenu?: () => void;
-}> = ({ onArena, onPlay, onNavigate, progress, photo }) => {
+}> = ({ onArena, onPlay, onNavigate, progress, photo, mobileHome, onJoinRoom }) => {
   const { name } = useContext(SettingsContext);
   const [now] = useState(() => Date.now());
   const level = Math.floor(progress.points / 500) + 1;
@@ -363,6 +371,7 @@ const Beranda: FC<{
     <button className="room-prompt" type="button" onClick={onArena} aria-label="Masukkan kode room">
       <span className="room-icon">⌗</span><span><b>Punya kode room?</b><small>Masukkan kode atau pindai QR dari smartboard</small></span><span className="room-arrow" aria-hidden="true">→</span>
     </button>
+    {mobileHome && <section className="backend-home-panel"><header><div><b>Ruang kelas · {mobileHome.siswa.kelas}</b><small>{mobileHome.statistik.sesiDiikuti} sesi diikuti · akurasi {mobileHome.statistik.akurasi}%</small></div><span>LIVE API</span></header>{mobileHome.sesiBerlangsung.length ? mobileHome.sesiBerlangsung.map((session) => <article key={session.id}><div><b>{session.nama}</b><small>{session.kuisJudul} · Room {session.kodeRoom}</small></div><button onClick={() => onJoinRoom(session.kodeRoom)}>Gabung</button></article>) : <p>Tidak ada sesi kelas yang sedang tersedia.</p>}</section>}
     <section className="home-stats" aria-label="Ringkasan progres">
       <article className="home-stat"><small>Poin minggu ini</small><b>{weeklyPoints.toLocaleString("id-ID")}</b><div className="stat-track"><i style={{ width: `${Math.min(weeklyPoints / 10, 100)}%` }} /></div><span>{recentRuns.length ? `${recentRuns.length} permainan` : "Mulai latihan hari ini"}</span></article>
       <article className="home-stat"><small>Peringkat kamu</small><b>{rank >= 0 ? `#${rank + 1}` : "—"}</b><div className="stat-track teal"><i style={{ width: rank >= 0 ? `${Math.max(20, 100 - rank * 12)}%` : "0%" }} /></div><span>{standings.length ? `dari ${standings.length} pemain` : "Mulai latihan untuk masuk"}</span></article>
@@ -379,10 +388,26 @@ const Beranda: FC<{
   </section>;
 };
 type RankingMode = "mandiri" | "tim";
-const Peringkat: FC<{ progress: QuizProgress; initialMode: RankingMode; onDeleteRun: (id: string) => void }> = ({ progress, initialMode, onDeleteRun }) => {
+const Peringkat: FC<{ progress: QuizProgress; initialMode: RankingMode; studentSession: StudentSession | null; onSessionExpired: () => void; onDeleteRun: (id: string) => void }> = ({ progress, initialMode, studentSession, onSessionExpired, onDeleteRun }) => {
   const [mode, setMode] = useState<RankingMode>(initialMode);
   const [period, setPeriod] = useState<"minggu" | "bulan">("minggu");
+  const [serverRanking, setServerRanking] = useState<MobileRanking | null>(null);
+  const [serverError, setServerError] = useState("");
+  const [serverLoaded, setServerLoaded] = useState(false);
+  const [serverView, setServerView] = useState<"siswa" | "tim">("siswa");
   const { name } = useContext(SettingsContext);
+  useEffect(() => {
+    if (!studentSession) return;
+    let active = true;
+    fetchMobileRanking(studentSession.token, period).then((data) => {
+      if (active) { setServerRanking(data); setServerError(""); }
+    }).catch((cause: unknown) => {
+      const message = cause instanceof DolanApiError ? cause.message : "Peringkat server gagal dimuat.";
+      if (active) { setServerError(message); setServerRanking(null); }
+      if (active && cause instanceof DolanApiError && cause.status === 401) onSessionExpired();
+    }).finally(() => { if (active) setServerLoaded(true); });
+    return () => { active = false; };
+  }, [studentSession, period, onSessionExpired]);
   const now = new Date();
   const cutoffDate = period === "minggu" ? new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7)) : new Date(now.getFullYear(), now.getMonth(), 1);
   const modeRuns = progress.runs.filter((run) => (run.topicId === "arena" ? "tim" : "mandiri") === mode && run.completedAt >= cutoffDate.getTime());
@@ -406,8 +431,13 @@ const Peringkat: FC<{ progress: QuizProgress; initialMode: RankingMode; onDelete
       </div>
       <p className="leaderboard-caption">{mode === "tim" ? "Hasil dari permainan Dolan PTI Arena." : "Hasil dari permainan latihan mandiri."} Skor tersimpan di perangkat ini.</p>
       <div className="leaderboard-period" aria-label="Periode peringkat">
-        <button className={period === "minggu" ? "selected" : ""} onClick={() => setPeriod("minggu")}>Minggu ini</button><button className={period === "bulan" ? "selected" : ""} onClick={() => setPeriod("bulan")}>Bulan ini</button>
+        <button className={period === "minggu" ? "selected" : ""} onClick={() => { setServerLoaded(false); setPeriod("minggu"); }}>Minggu ini</button><button className={period === "bulan" ? "selected" : ""} onClick={() => { setServerLoaded(false); setPeriod("bulan"); }}>Bulan ini</button>
       </div>
+      {studentSession && <section className="server-leaderboard" aria-label="Peringkat kelas dari server">
+        <header><div><h2>Peringkat kelas</h2><small>Data tersinkron dari backend DOLAN</small></div><span className="server-badge">SERVER</span></header>
+        <div className="server-rank-tabs"><button className={serverView === "siswa" ? "selected" : ""} onClick={() => setServerView("siswa")}>Siswa</button><button className={serverView === "tim" ? "selected" : ""} onClick={() => setServerView("tim")}>Tim</button></div>
+        {serverError ? <p className="server-rank-message error">{serverError}</p> : !serverLoaded ? <p className="server-rank-message">Memuat peringkat kelas...</p> : serverView === "siswa" ? <ol className="server-rank-list">{serverRanking?.siswa.map((entry) => <li className={entry.saya ? "is-me" : ""} key={entry.id}><b>#{entry.peringkat}</b><span>{entry.nama}<small>{entry.tim ? `Tim ${entry.tim}` : "Siswa"}</small></span><strong>{entry.poin} poin</strong></li>)}</ol> : <ol className="server-rank-list">{serverRanking?.tim.map((entry) => <li key={entry.tim}><b>#{entry.peringkat}</b><span>Tim {entry.tim}<small>{entry.jumlahSiswa} siswa</small></span><strong>{entry.poin} poin</strong></li>)}</ol>}
+      </section>}
       {standings.length ? <>
         <div className="leaderboard-podium">{podium.map((entry, index) => {
           if (!entry) return <div className="podium-slot-empty" key={`empty-${index}`} />;
@@ -482,11 +512,13 @@ const Profil: FC<{
   photo: string;
   photoMessage: string;
   cropSource: CropSource | null;
+  studentSession: StudentSession | null;
+  onStudentSessionChange: (session: StudentSession | null) => void;
   onPhotoChange: (event: ChangeEvent<HTMLInputElement>) => void;
   onCancelCrop: () => void;
   onSaveCrop: (photo: string) => void;
   onUpdateName: (name: string) => void;
-}> = ({ progress, photo, photoMessage, cropSource, onPhotoChange, onCancelCrop, onSaveCrop, onUpdateName }) => {
+}> = ({ progress, photo, photoMessage, cropSource, studentSession, onStudentSessionChange, onPhotoChange, onCancelCrop, onSaveCrop, onUpdateName }) => {
   const { name } = useContext(SettingsContext);
   const level = Math.floor(progress.points / 500) + 1;
   const photoInput = useRef<HTMLInputElement>(null);
@@ -530,6 +562,10 @@ const Profil: FC<{
         <div><b>{progress.completedQuizzes}</b><small>Kuis selesai</small></div>
         <div><b>{progress.correctAnswers}</b><small>Jawaban benar</small></div>
       </div>
+      <section className="profile-backend-status">
+        <div><b>Akun DOLAN</b><small>{studentSession ? `${studentSession.siswa.nama} · ${studentSession.siswa.kelas} · Tim ${studentSession.siswa.tim ?? "—"}` : "Belum terhubung ke backend kelas"}</small></div>
+        {studentSession ? <button type="button" onClick={() => { clearStudentSession(); onStudentSessionChange(null); }}>Keluar</button> : <small>Hubungkan saat masuk ke room Arena</small>}
+      </section>
       <h3>Lencana Kuis ({progress.completedTopics.length}/{TOPICS.length})</h3>
       <div className="badges">
         {TOPICS.map((topic) => {
@@ -565,6 +601,9 @@ const Dashboard: FC<DashboardProps> = ({ initialTab = "beranda", onBackToMenu, o
   const [arenaChoiceOpen, setArenaChoiceOpen] = useState(false);
   const [arenaInitialCode, setArenaInitialCode] = useState("");
   const [rankingMode, setRankingMode] = useState<RankingMode>("mandiri");
+  const [studentSession, setStudentSession] = useState<StudentSession | null>(loadStudentSession);
+  const [mobileHome, setMobileHome] = useState<MobileHome | null>(null);
+  const [backendPracticeOpen, setBackendPracticeOpen] = useState(false);
 
   useEffect(() => {
     if (!cropSource) return;
@@ -616,6 +655,25 @@ const Dashboard: FC<DashboardProps> = ({ initialTab = "beranda", onBackToMenu, o
     setCropSource(null);
   };
 
+  const updateStudentSession = useCallback((session: StudentSession | null) => {
+    if (session) {
+      try { saveStudentSession(session); } catch { /* token tetap aktif sampai tab ditutup */ }
+    } else clearStudentSession();
+    setStudentSession(session);
+    if (!session) setMobileHome(null);
+  }, []);
+  const expireStudentSession = useCallback(() => updateStudentSession(null), [updateStudentSession]);
+
+  useEffect(() => {
+    if (!studentSession) return;
+    let active = true;
+    fetchMobileHome(studentSession.token).then((data) => { if (active) setMobileHome(data); }).catch((cause: unknown) => {
+      if (active) setMobileHome(null);
+      if (active && cause instanceof DolanApiError && cause.status === 401) expireStudentSession();
+    });
+    return () => { active = false; };
+  }, [studentSession, expireStudentSession]);
+
   // buka tab kuis; kalau ada id topik, langsung mulai main
   const playQuiz = (id?: string) => {
     setQuizTopic(id ?? null);
@@ -660,10 +718,10 @@ const Dashboard: FC<DashboardProps> = ({ initialTab = "beranda", onBackToMenu, o
       </header>
 
       <main className={`main ${tab === "beranda" ? "home-main" : ""} ${tab === "kuis" ? "quiz-main" : ""}`}>
-        {tab === "beranda" && <Beranda onArena={() => setArenaChoiceOpen(true)} onPlay={playQuiz} onNavigate={go} progress={progress} photo={profilePhoto} />}
-        {tab === "kuis" && <Kuis key={quizKey} initialTopic={quizTopic} progress={progress} onQuizComplete={onQuizComplete} />}
-        {tab === "peringkat" && <Peringkat progress={progress} initialMode={rankingMode} onDeleteRun={deleteQuizRun} />}
-        {tab === "profil" && <Profil progress={progress} photo={profilePhoto} photoMessage={photoMessage} cropSource={cropSource} onPhotoChange={handleProfilePhotoChange} onCancelCrop={() => setCropSource(null)} onSaveCrop={saveProfilePhoto} onUpdateName={onUpdateName} />}
+        {tab === "beranda" && <Beranda onArena={() => setArenaChoiceOpen(true)} onJoinRoom={(code) => openArena(code)} onPlay={playQuiz} onNavigate={go} progress={progress} photo={profilePhoto} mobileHome={mobileHome} />}
+        {tab === "kuis" && <Kuis key={quizKey} initialTopic={quizTopic} progress={progress} studentSession={studentSession} onOpenBackendPractice={() => setBackendPracticeOpen(true)} onConnectStudent={() => openArena()} onQuizComplete={onQuizComplete} />}
+        {tab === "peringkat" && <Peringkat progress={progress} initialMode={rankingMode} studentSession={studentSession} onSessionExpired={expireStudentSession} onDeleteRun={deleteQuizRun} />}
+        {tab === "profil" && <Profil progress={progress} photo={profilePhoto} photoMessage={photoMessage} cropSource={cropSource} studentSession={studentSession} onStudentSessionChange={updateStudentSession} onPhotoChange={handleProfilePhotoChange} onCancelCrop={() => setCropSource(null)} onSaveCrop={saveProfilePhoto} onUpdateName={onUpdateName} />}
       </main>
 
       {arenaChoiceOpen && <div className="arena-choice-backdrop" role="dialog" aria-modal="true" aria-label="Pilih permainan">
@@ -673,7 +731,8 @@ const Dashboard: FC<DashboardProps> = ({ initialTab = "beranda", onBackToMenu, o
           <button className="arena-choice-solo" onClick={() => { setArenaChoiceOpen(false); playQuiz(); }}>Kuis mandiri</button>
         </div>
       </div>}
-      {arenaOpen && <DolanArena initialName={profileName} initialCode={arenaInitialCode} onExit={() => setArenaOpen(false)} onFinish={finishArena} />}
+      {arenaOpen && <DolanArena initialName={studentSession?.siswa.nama ?? profileName} initialCode={arenaInitialCode} studentSession={studentSession} onStudentSessionChange={updateStudentSession} onExit={() => setArenaOpen(false)} onFinish={finishArena} />}
+      {backendPracticeOpen && studentSession && <BackendPractice session={studentSession} onExit={() => setBackendPracticeOpen(false)} onSessionExpired={expireStudentSession} />}
 
       <nav className="bottomnav liquid-tabbar" aria-label="Navigasi utama">
         <span className="liquid-tab-indicator" aria-hidden="true" style={{ transform: `translateX(${Math.max(0, NAV.findIndex((item) => item.id === tab)) * 100}%)` }} />

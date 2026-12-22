@@ -2,6 +2,7 @@ import { useEffect, useState, type FC } from "react";
 import SplashScreen from "./components/SplashScreen";
 import MainMenu from "./components/MainMenu";
 import Dashboard from "./components/Dashboard";
+import LoginPage from "./components/LoginPage";
 import {
   SettingsContext,
   loadSettings,
@@ -10,11 +11,11 @@ import {
 } from "./settings";
 import { setSoundEnabled } from "./sound";
 
-type Screen = "splash" | "menu" | "dashboard";
+type Screen = "login" | "splash" | "menu" | "dashboard";
 type DashboardTab = "beranda" | "kuis" | "peringkat" | "profil";
 
 const App: FC = () => {
-  const [screen, setScreen] = useState<Screen>("splash");
+  const [screen, setScreen] = useState<Screen>("login");
   const [dashboardTab, setDashboardTab] = useState<DashboardTab>("beranda");
   const [settings, setSettings] = useState<Settings>(loadSettings);
 
@@ -43,6 +44,7 @@ const App: FC = () => {
 
   return (
     <SettingsContext.Provider value={settings}>
+      {screen === "login" && <LoginPage onLogin={() => setScreen("splash")} />}
       {screen === "splash" && (
         <SplashScreen
           duration={3000}
